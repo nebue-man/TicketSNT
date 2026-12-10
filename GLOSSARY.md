@@ -56,6 +56,12 @@ _Avoid_: Conflict, duplicate
 The number of guests admitted so far for an event, counting every ticket in each admitted **Reservation**. A **Gate phone** in offline mode shows only an approximate Door count: what its **Gate list** knew plus its own **Offline scans**, so it misses other Gate phones' **Offline scans**.
 _Avoid_: Attendance, check-in count
 
+### Events
+
+**Flyer**:
+An event's promotional artwork, the same image SNT posts on its website and social media, shown wherever staff or buyers pick or view the event. An event without one, or whose Flyer can't be loaded, shows the SNT mark in its place.
+_Avoid_: Cover image, poster, event photo, banner
+
 ### Event lifecycle
 
 **Sales window**:
