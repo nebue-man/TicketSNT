@@ -406,6 +406,9 @@ export function ReservationForm({ event, ticketTypes }: Props) {
               : `Up to ${event.max_per_reservation} per reservation`}
           </p>
         </div>
+        {ticketTypes.length === 0 && (
+          <p className="card p-5 meta">No tickets yet. The admin hasn&apos;t added ticket tiers for this event.</p>
+        )}
         <div className="flex flex-col gap-3">
           {ticketTypes.map(tt => (
             <TicketTypeRow
@@ -461,7 +464,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
         {status === 'error' && serverError && (
           <p className="notice" role="alert">{serverError}</p>
         )}
-        <button type="submit" disabled={status === 'submitting'} className="btn btn-primary btn-lg sm:self-start sm:min-w-[260px]">
+        <button type="submit" disabled={status === 'submitting' || ticketTypes.length === 0} className="btn btn-primary btn-lg sm:self-start sm:min-w-[260px]">
           {status === 'submitting'
             ? (isDoorSale ? 'Admitting…' : 'Creating reservation…')
             : saleType === 'door_now'

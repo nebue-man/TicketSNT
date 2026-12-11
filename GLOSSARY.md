@@ -64,8 +64,20 @@ _Avoid_: Cover image, poster, event photo, banner
 
 ### Event lifecycle
 
+**Published**:
+An event staff can see and take **Reservations** for. Every event is Published from the moment it's created; there is no unpublished stage.
+_Avoid_: Live, open, draft
+
+**Closed**:
+An event whose **Sales window** has ended for good: no new **Reservations**, while its existing Reservations and **Admissions** are kept.
+_Avoid_: Ended, finished, cancelled
+
+**Archived**:
+An event hidden from the admin's events list and no longer on sale, with all its Reservations, **Scans** and **Door count** kept. Restoring it brings it back **Closed**, never **Published**.
+_Avoid_: Deleted, hidden
+
 **Sales window**:
-The period during which a **Reservation** can be made for an event; the system must be fully online throughout it.
+The period during which a **Reservation** can be made for an event: from the moment it's created until it's **Closed** or **Archived**. The system must be fully online throughout it.
 _Avoid_: Booking period, on-sale
 
 **Doors**:

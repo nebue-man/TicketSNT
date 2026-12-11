@@ -24,7 +24,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (typeof body.max_per_reservation === 'number' && body.max_per_reservation >= 1)
     patch.max_per_reservation = body.max_per_reservation
   if (typeof body.gate_pin === 'string' && body.gate_pin.trim()) patch.gate_pin = body.gate_pin.trim().toUpperCase()
-  if (body.status === 'published' || body.status === 'draft') patch.status = body.status
+  // Status is never edited here: events are Published from creation and only
+  // Close, Archive and Restore change it (see GLOSSARY.md).
 
   return eventResponse(await updateEvent(id, patch))
 }
