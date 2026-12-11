@@ -16,7 +16,8 @@ export async function POST(req: NextRequest) {
   const max_per_reservation = typeof body.max_per_reservation === 'number' && body.max_per_reservation >= 1
     ? body.max_per_reservation : 6
   const gate_pin = typeof body.gate_pin === 'string' ? body.gate_pin.trim().toUpperCase() : ''
-  const status = body.status === 'published' ? 'published' : 'draft' as const
+  // Every event is Published from creation (see GLOSSARY.md); there is no draft stage.
+  const status = 'published' as const
 
   if (!name || !date_time || !venue || !gate_pin) {
     return NextResponse.json({ error: 'name, date_time, venue, gate_pin are required' }, { status: 422 })

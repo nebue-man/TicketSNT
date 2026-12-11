@@ -89,22 +89,3 @@ export function EventFields({ values, onChange, placeholders = false }: {
     </>
   )
 }
-
-/** The publish switch: a labelled checkbox with role="switch". */
-export function PublishSwitch({ checked, onChange, label, hint }: {
-  checked: boolean
-  onChange: (checked: boolean) => void
-  label: string
-  hint?: string
-}) {
-  return (
-    <div>
-      <label className="inline-flex items-center gap-3 cursor-pointer min-h-11">
-        <input type="checkbox" role="switch" className="switch" checked={checked}
-          onChange={e => onChange(e.target.checked)} />
-        <span className="font-medium">{label}</span>
-      </label>
-      {hint && <p className="hint mt-1">{hint}</p>}
-    </div>
-  )
-}
