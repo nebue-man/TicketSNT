@@ -32,7 +32,7 @@ export function EventFields({ values, onChange, placeholders = false }: {
 
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="field">
-          <label htmlFor="event-date" className="label">Date and time</label>
+          <label htmlFor="event-date" className="label">Date and time (Sri Lanka time)</label>
           <input id="event-date" required type="datetime-local" value={values.dateTime}
             onChange={e => onChange({ dateTime: e.target.value })}
             className="input tabular-nums" />
