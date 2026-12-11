@@ -4,14 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { EventFields, PublishSwitch, type EventFieldValues } from '@/components/admin/EventFields'
 import type { Event } from '@/types/database'
-
-// datetime-local inputs expect 'YYYY-MM-DDTHH:MM' (no seconds/tz)
-function toDateTimeLocal(isoString: string): string {
-  const d = new Date(isoString)
-  if (isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
+import { eventTimeToInput } from '@/lib/utils/event-time'
 
 type Action = 'close' | 'archive' | 'restore' | 'delete'
 
@@ -27,7 +20,7 @@ export default function EditEventForm({ event }: { event: Event }) {
   const router = useRouter()
   const [values, setValues] = useState<EventFieldValues>({
     name: event.name,
-    dateTime: toDateTimeLocal(event.date_time),
+    dateTime: eventTimeToInput(event.date_time),
     venue: event.venue,
     description: event.description,
     coverUrl: event.cover_image_url ?? '',

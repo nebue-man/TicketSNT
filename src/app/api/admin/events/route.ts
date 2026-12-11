@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { createEvent } from '@/lib/data/admin/events'
+import { eventTimeFromInput } from '@/lib/utils/event-time'
 
 export async function POST(req: NextRequest) {
   await requireAuth('admin')
@@ -21,7 +22,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'name, date_time, venue, gate_pin are required' }, { status: 422 })
   }
 
-  const result = await createEvent({ name, date_time, venue, description, cover_image_url, max_per_reservation, gate_pin, status })
+  const eventTime = eventTimeFromInput(date_time)
+  if (!eventTime) return NextResponse.json({ error: 'Enter a valid date and time' }, { status: 422 })
+
+  const result = await createEvent({ name, date_time: eventTime, venue, description, cover_image_url, max_per_reservation, gate_pin, status })
   if (!result.ok) return NextResponse.json({ error: 'Failed to create event. Please try again.' }, { status: 500 })
 
   return NextResponse.json({ id: result.id }, { status: 201 })

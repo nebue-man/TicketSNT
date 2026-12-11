@@ -3,6 +3,7 @@ import { requireAuth } from '@/lib/auth'
 import { updateEvent, closeEvent, deleteEvent, archiveEvent, restoreEvent } from '@/lib/data/admin/events'
 import type { EventInsert } from '@/lib/data/admin/events'
 import type { DbWrite } from '@/lib/data/db'
+import { eventTimeFromInput } from '@/lib/utils/event-time'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await requireAuth('admin')
@@ -11,7 +12,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const patch: Partial<EventInsert> = {}
   if (typeof body.name === 'string' && body.name.trim()) patch.name = body.name.trim()
-  if (typeof body.date_time === 'string' && body.date_time) patch.date_time = body.date_time
+  if (typeof body.date_time === 'string' && body.date_time) {
+    const eventTime = eventTimeFromInput(body.date_time)
+    if (!eventTime) return NextResponse.json({ error: 'Enter a valid date and time' }, { status: 422 })
+    patch.date_time = eventTime
+  }
   if (typeof body.venue === 'string' && body.venue.trim()) patch.venue = body.venue.trim()
   if (typeof body.description === 'string') patch.description = body.description.trim()
   if (body.cover_image_url === null || (typeof body.cover_image_url === 'string' && body.cover_image_url.trim()))
