@@ -58,7 +58,7 @@ export function EventFields({ values, onChange, placeholders = false }: {
 
       <div className="field">
         <label htmlFor="event-cover" className="label">
-          Cover image URL <span className="text-faint font-normal">(optional)</span>
+          Flyer image URL <span className="text-faint font-normal">(optional)</span>
         </label>
         <input id="event-cover" type="url" value={values.coverUrl}
           onChange={e => onChange({ coverUrl: e.target.value })}

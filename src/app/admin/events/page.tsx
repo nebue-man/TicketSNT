@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getAllEvents } from '@/lib/data/admin/events'
 import { StatusBadge } from '@/components/admin/StatusBadge'
+import { Flyer } from '@/components/Flyer'
 
 export default async function AdminEventsPage({
   searchParams,
@@ -42,13 +43,18 @@ export default async function AdminEventsPage({
             })
             return (
               <li key={event.id} className="card flex flex-wrap items-center justify-between gap-4 px-6 py-5">
-                <div className="flex-1 min-w-[220px]">
-                  <div className="flex items-center gap-3 mb-1">
-                    <StatusBadge status={event.status} />
-                    <span className="meta">{date}</span>
+                <div className="flex flex-1 min-w-[220px] items-center gap-4">
+                  <div className="w-16 aspect-[4/5] shrink-0 overflow-hidden rounded-lg">
+                    <Flyer url={event.cover_image_url} eventName={event.name} />
                   </div>
-                  <p className="h3 truncate">{event.name}</p>
-                  <p className="meta">{event.venue}</p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-3 mb-1">
+                      <StatusBadge status={event.status} />
+                      <span className="meta">{date}</span>
+                    </div>
+                    <p className="h3 truncate">{event.name}</p>
+                    <p className="meta">{event.venue}</p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <Link href={`/admin/events/${event.id}/edit`} className="btn btn-secondary btn-sm">Edit</Link>
