@@ -41,8 +41,15 @@ export async function createEvent(insert: EventInsert): Promise<{ ok: true; id: 
   return r.kind === 'ok' && typeof r.data === 'string' ? { ok: true, id: r.data } : { ok: false, reason: 'failed' }
 }
 
-/** Changes only the fields in `patch`. Not atomic: reads the event, then writes it back (candidate #3). */
-export async function updateEvent(id: string, patch: Partial<EventInsert>): Promise<DbWrite<'not_found'>> {
+/** The fields an edit save may change. Status isn't one: only Close, Archive and Restore change it. */
+export type EventPatch = Partial<Omit<EventInsert, 'status'>>
+
+/**
+ * Changes only the fields in `patch`, never the status. Not atomic: reads the
+ * event, then writes it back (candidate #3), so two edits at once can still
+ * overwrite each other's fields.
+ */
+export async function updateEvent(id: string, patch: EventPatch): Promise<DbWrite<'not_found'>> {
   if (!isUuid(id)) return { ok: false, reason: 'not_found' }
   const read = await callDb<Event[]>('admin_get_event', { p_id: id })
   if (read.kind !== 'ok') return { ok: false, reason: 'failed' }
@@ -57,18 +64,12 @@ export async function updateEvent(id: string, patch: Partial<EventInsert>): Prom
     p_cover_image_url:     patch.cover_image_url !== undefined ? patch.cover_image_url : current.cover_image_url,
     p_max_per_reservation: patch.max_per_reservation ?? current.max_per_reservation,
     p_gate_pin:            patch.gate_pin            ?? current.gate_pin,
-    p_status:              patch.status              ?? current.status,
+    p_status:              null, // ignored since migration 0012; a later migration drops it
   })
   return r.kind === 'ok' ? { ok: true } : { ok: false, reason: 'failed' }
 }
 
-export async function closeEvent(id: string): Promise<DbWrite<'not_found'>> {
-  if (!isUuid(id)) return { ok: false, reason: 'not_found' }
-  const r = await callDb('admin_close_event', { p_id: id })
-  return r.kind === 'ok' ? { ok: true } : { ok: false, reason: 'failed' }
-}
-
-/** The lifecycle functions answer 'ok' or a reason (migration 0011). */
+/** The lifecycle functions answer 'ok' or a reason (migrations 0011 and 0012). */
 async function lifecycle<R extends string>(fn: string, id: string, reasons: readonly (R | 'not_found')[]): Promise<DbWrite<R | 'not_found'>> {
   if (!isUuid(id)) return { ok: false, reason: 'not_found' }
   const r = await callDb<string>(fn, { p_id: id })
@@ -77,6 +78,11 @@ async function lifecycle<R extends string>(fn: string, id: string, reasons: read
   if ((reasons as readonly string[]).includes(r.data)) return { ok: false, reason: r.data as R }
   console.error(`[${fn}] unexpected answer:`, r.data)
   return { ok: false, reason: 'failed' }
+}
+
+/** Stops sales. Refused for an archived event, which stays archived. */
+export function closeEvent(id: string) {
+  return lifecycle('admin_close_event', id, ['not_found', 'archived'] as const)
 }
 
 /** Deletes an event made by mistake. Refused once it has any Reservation. */

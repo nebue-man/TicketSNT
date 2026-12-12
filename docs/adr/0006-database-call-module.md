@@ -32,4 +32,4 @@ Tests replace the adapter module with `vi.mock`. Production code has no test-onl
 - Each failure is logged once, naming the function.
 - `getReservationsForEvent` still uses the Supabase table query builder. It isn't a database function, so moving it needs a new SQL function (a migration). It now throws `DbFailure` on an error too, but its tests wait for that move.
 - An ID from a URL that isn't a UUID means "no such event or tier" (`isUuid`), not a failure, because the database rejects it with an error.
-- Event and tier patch updates still read, then write, which isn't atomic (candidate #3).
+- Event and tier patch updates still read, then write, which isn't atomic (candidate #3). Since migration 0012 the event update no longer writes status, so a save overlapping a Close or Archive can't reopen the event; two overlapping saves can still overwrite each other's fields.

@@ -69,7 +69,7 @@ An event staff can see and take **Reservations** for. Every event is Published f
 _Avoid_: Live, open, draft
 
 **Closed**:
-An event whose **Sales window** has ended for good: no new **Reservations**, while its existing Reservations and **Admissions** are kept.
+An event whose **Sales window** has ended for good: no new **Reservations**, while its existing Reservations and **Admissions** are kept. Saving an edit never changes an event's status, so it can't reopen a Closed event. An **Archived** event can't be Closed.
 _Avoid_: Ended, finished, cancelled
 
 **Archived**:
