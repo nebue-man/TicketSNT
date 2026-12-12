@@ -30,6 +30,6 @@ Tests replace the adapter module with `vi.mock`. Production code has no test-onl
 
 - Data modules are tested end to end: real SQL plus the TypeScript mapping, with no mocked database.
 - Each failure is logged once, naming the function.
-- `getReservationsForEvent` still uses the Supabase table query builder. It isn't a database function, so moving it needs a new SQL function (a migration). It now throws `DbFailure` on an error too, but its tests wait for that move.
+- `getReservationsForEvent` reads through `admin_get_reservations` (migration 0013), so every database read now goes through a function and `callDb`. The table query it replaced failed on the live database with "permission denied for table reservations", because `service_role` there has no table privileges. Reads must go through functions, not table queries.
 - An ID from a URL that isn't a UUID means "no such event or tier" (`isUuid`), not a failure, because the database rejects it with an error.
 - Event and tier patch updates still read, then write, which isn't atomic (candidate #3). Since migration 0012 the event update no longer writes status, so a save overlapping a Close or Archive can't reopen the event; two overlapping saves can still overwrite each other's fields.
