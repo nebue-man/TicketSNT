@@ -1,4 +1,3 @@
-import { createAdminClient } from '@/lib/supabase/admin'
 import { callDb, DbFailure, isUuid, type DbWrite } from '@/lib/data/db'
 import type { Reservation } from '@/types/database'
 
@@ -21,50 +20,21 @@ export async function getEventStats(eventId: string): Promise<TierStat[]> {
   return (r.data ?? []).map(t => ({ ...t, remaining: t.capacity - t.sold }))
 }
 
-// A table query, not a database function, so callDb can't cover it without new
-// SQL (a migration). Left on the query builder for now (ADR-0006).
 /** A Reservation as the admin buyers list shows it. */
 export type AdminReservation = Reservation & {
   items: { ticket_type_name: string; quantity: number }[]
   admitted: boolean // has an Admission (a Scan), from any gate or the box office
 }
 
-/** Every Reservation for the event, newest first. The page searches them (buyers-list). */
+/**
+ * Every Reservation for the event, newest first (migration 0013). The page
+ * searches them (buyers-list). Throws DbFailure if the database can't answer.
+ */
 export async function getReservationsForEvent(eventId: string): Promise<AdminReservation[]> {
   if (!isUuid(eventId)) return []
-  const supabase = createAdminClient()
-
-  const query = supabase
-    .from('reservations')
-    .select(`
-      *,
-      reservation_items (
-        quantity,
-        ticket_types ( name )
-      ),
-      scan_logs ( id )
-    `)
-    .eq('event_id', eventId)
-    .order('created_at', { ascending: false })
-
-  const { data, error } = await query
-  if (error) {
-    console.error('[db] reservations query failed:', error.message)
-    throw new DbFailure('reservations query')
-  }
-  if (!data) return []
-
-  return (data as Record<string, unknown>[]).map(r => {
-    const rawItems = r.reservation_items as { quantity: number; ticket_types: { name: string } | null }[] | null
-    const items = (rawItems ?? []).map(i => ({
-      ticket_type_name: i.ticket_types?.name ?? '(deleted)',
-      quantity: i.quantity,
-    }))
-    // One Scan at most per Reservation (unique), so the API gives an object or null.
-    const scan = r.scan_logs
-    const admitted = Array.isArray(scan) ? scan.length > 0 : scan != null
-    return { ...(r as unknown as Reservation), items, admitted }
-  })
+  const r = await callDb<AdminReservation[]>('admin_get_reservations', { p_event_id: eventId })
+  if (r.kind !== 'ok') throw new DbFailure('admin_get_reservations')
+  return Array.isArray(r.data) ? r.data : []
 }
 
 export async function voidReservation(id: string): Promise<DbWrite> {

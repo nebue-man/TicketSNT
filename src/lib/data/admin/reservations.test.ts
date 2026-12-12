@@ -1,38 +1,57 @@
-import { describe, it, expect, vi } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { PGlite } from '@electric-sql/pglite'
+import { createDb, seedEvent, items } from '../../../../supabase/tests/db'
 
-// The real supabase-js client with only the network faked. Like the real API,
-// the fake includes a reservation's Scan only when the query asks for it.
-const ROWS = [
-  { id: 'RES-BBBBBB', buyer_name: 'Amal', status: 'active', scan: { id: 's1' }, reservation_items: [{ quantity: 2, ticket_types: { name: 'General' } }] },
-  { id: 'RES-AAAAAA', buyer_name: 'Nimal', status: 'active', scan: null, reservation_items: [{ quantity: 1, ticket_types: null }] },
-]
-vi.mock('@/lib/supabase/admin', () => ({
-  createAdminClient: () => createClient('https://project.supabase.co', 'service-key', {
-    global: {
-      fetch: async (input: RequestInfo | URL) => {
-        const select = new URL(String(input)).searchParams.get('select') ?? ''
-        const body = ROWS.map(({ scan, ...r }) => (select.includes('scan_logs') ? { ...r, scan_logs: scan } : r))
-        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      },
-    },
-  }),
-}))
+const t = vi.hoisted(() => ({ db: undefined as unknown as PGlite }))
+vi.mock('@/lib/data/db-adapter', async () => {
+  const { pgliteAdapter } = await import('../../../../supabase/tests/db-adapter')
+  return { dbAdapter: pgliteAdapter(() => t.db) }
+})
 
 const { getReservationsForEvent } = await import('./reservations')
-const EVENT = '4eba5dba-0000-4000-8000-000000000000'
+const { DbFailure } = await import('../db')
+
+async function reserve(code: string, eventId: string, ticketTypeId: string, quantity: number, name: string) {
+  await t.db.query(
+    `SELECT create_reservation($1, $2, $3, 'b@example.com', '0771234567', '200012345678', $4::jsonb)`,
+    [code, eventId, name, items([ticketTypeId, quantity])],
+  )
+}
 
 describe('getReservationsForEvent', () => {
-  it('marks each Reservation admitted or not, from its Scan', async () => {
-    const rows = await getReservationsForEvent(EVENT)
-    expect(rows.map(r => [r.id, r.admitted])).toEqual([['RES-BBBBBB', true], ['RES-AAAAAA', false]])
+  let ids: Awaited<ReturnType<typeof seedEvent>>
+
+  beforeEach(async () => {
+    t.db = await createDb()
+    ids = await seedEvent(t.db)
+    await reserve('RES-AAAAAA', ids.eventId, ids.generalId, 2, 'Nimal')
+    await t.db.query(`UPDATE reservations SET created_at = now() - interval '1 hour' WHERE id = 'RES-AAAAAA'`)
+    await reserve('RES-BBBBBB', ids.eventId, ids.vipId, 1, 'Amal')
+    await t.db.query(`SELECT scan_reservation('RES-BBBBBB', $1, 'PIN123')`, [ids.eventId])
   })
 
-  it('names each ticket type, and a deleted one as such', async () => {
-    const rows = await getReservationsForEvent(EVENT)
-    expect(rows.map(r => r.items)).toEqual([
-      [{ ticket_type_name: 'General', quantity: 2 }],
-      [{ ticket_type_name: '(deleted)', quantity: 1 }],
+  it('returns every Reservation for the event, newest first, marked admitted or not', async () => {
+    const rows = await getReservationsForEvent(ids.eventId)
+    expect(rows.map(r => [r.id, r.buyer_name, r.admitted])).toEqual([
+      ['RES-BBBBBB', 'Amal', true],
+      ['RES-AAAAAA', 'Nimal', false],
     ])
+  })
+
+  it('lists the tickets of each Reservation', async () => {
+    const rows = await getReservationsForEvent(ids.eventId)
+    expect(rows.map(r => r.items)).toEqual([
+      [{ ticket_type_name: 'VIP', quantity: 1 }],
+      [{ ticket_type_name: 'General', quantity: 2 }],
+    ])
+  })
+
+  it('returns no Reservations for an ID that is not a UUID, without asking the database', async () => {
+    expect(await getReservationsForEvent('foo')).toEqual([])
+  })
+
+  it('throws a DbFailure when the database cannot answer, never an empty list', async () => {
+    await t.db.exec('DROP FUNCTION IF EXISTS admin_get_reservations')
+    await expect(getReservationsForEvent(ids.eventId)).rejects.toBeInstanceOf(DbFailure)
   })
 })
