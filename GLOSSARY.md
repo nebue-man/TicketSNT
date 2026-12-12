@@ -48,6 +48,10 @@ _Avoid_: Offline list, cache, ticket list
 The gate screen showing which of an event's **Reservations** are admitted and which aren't yet, built from the **Gate list** plus the phone's own **Offline scans**. Online, it refreshes the Gate list first. It's view-only: it can't admit anyone.
 _Avoid_: Check-in list, attendance
 
+**Buyers list**:
+The admin's Reservations page for an event: every **Reservation**, tabbed into not yet admitted, admitted and voided, with counts and search. It refreshes itself every 10 seconds. A voided Reservation counts as voided even if it was admitted first. It misses **Offline scans** until the **Gate phone** switches back online.
+_Avoid_: Attendance list, check-in list
+
 **Offline scan**:
 A **Scan** decided on the **Gate phone** from its **Gate list**, made while staff have switched the phone to offline mode; it reaches the server only when staff switch the phone back online.
 _Avoid_: Local scan, cached scan
