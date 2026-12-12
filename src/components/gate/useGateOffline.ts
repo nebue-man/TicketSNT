@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { decideOfflineScan, offlineDoorCount, toGateList, type GateList, type OfflineScanOutcome } from '@/lib/gate-offline/gate-list'
 import type { OfflineScanning } from '@/lib/gate-scan/phone'
+import { gateFetchFailure, downloadFailureMessage, uploadFailureMessage, type GateFetchFailure } from '@/lib/gate-offline/gate-fetch'
 import {
   readGateState, writeGateState, readGatePhone, saveGatePhoneName, gatePhoneLabel,
   EMPTY_GATE_STATE, type GateState, type GatePhone,
@@ -24,7 +25,9 @@ export interface UploadSummary {
 
 export type OfflineAction = 'download' | 'go_offline' | 'go_online' | null
 
-async function postJson(url: string, body: unknown, timeoutMs: number): Promise<{ ok: boolean; status: number; data: unknown }> {
+type ListFetch = { list: GateList } | { failure: GateFetchFailure; status: number | null }
+
+async function postJson(url: string, body: unknown, timeoutMs: number): Promise<{ ok: boolean; status: number; redirected: boolean; data: unknown }> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
@@ -36,7 +39,7 @@ async function postJson(url: string, body: unknown, timeoutMs: number): Promise<
       cache: 'no-store',
     })
     const data = await res.json().catch(() => null)
-    return { ok: res.ok, status: res.status, data }
+    return { ok: res.ok, status: res.status, redirected: res.redirected, data }
   } finally {
     clearTimeout(timer)
   }
@@ -70,14 +73,18 @@ export function useGateOffline(eventId: string, pin: string) {
     return () => { clearTimeout(first); clearInterval(t) }
   }, [eventId])
 
-  const fetchList = useCallback(async (timeoutMs: number): Promise<GateList | 'invalid_pin' | null> => {
+  const fetchList = useCallback(async (timeoutMs: number): Promise<ListFetch> => {
+    let res: Awaited<ReturnType<typeof postJson>> | null
     try {
-      const res = await postJson('/api/gate/list', { eventId, gatePin: pin }, timeoutMs)
-      if (res.status === 403) return 'invalid_pin'
-      return res.ok ? toGateList(res.data) : null
+      res = await postJson('/api/gate/list', { eventId, gatePin: pin }, timeoutMs)
     } catch {
-      return null
+      res = null
     }
+    const failure = gateFetchFailure(res)
+    if (failure || !res) return { failure: failure ?? 'no_connection', status: res?.status ?? null }
+    const list = toGateList(res.data)
+    // A good reply that isn't a gate list is the server's fault.
+    return list ? { list } : { failure: 'server_error', status: res.status }
   }, [eventId, pin])
 
   const nameThisPhone = useCallback((name: string) => {
@@ -97,10 +104,9 @@ export function useGateOffline(eventId: string, pin: string) {
 
   const download = useCallback(async () => {
     setAction('download'); setMessage(null)
-    const list = await fetchList(DOWNLOAD_MS)
-    if (list === 'invalid_pin') setMessage({ tone: 'warn', text: 'Gate PIN no longer valid — ask the organiser for the new gate link.' })
-    else if (!list) setMessage({ tone: 'warn', text: "Couldn't download the gate list. Check the connection and try again." })
-    else if (saveList(list)) setMessage({ tone: 'ok', text: 'Gate list downloaded.' })
+    const got = await fetchList(DOWNLOAD_MS)
+    if ('failure' in got) setMessage({ tone: 'warn', text: downloadFailureMessage(got.failure, got.status) })
+    else if (saveList(got.list)) setMessage({ tone: 'ok', text: 'Gate list downloaded.' })
     setAction(null)
   }, [fetchList, saveList])
 
@@ -108,14 +114,14 @@ export function useGateOffline(eventId: string, pin: string) {
   const goOffline = useCallback(async () => {
     setAction('go_offline'); setMessage(null)
     const fresh = await fetchList(QUICK_UPDATE_MS)
-    if (fresh && fresh !== 'invalid_pin') saveList(fresh)
+    if ('list' in fresh) saveList(fresh.list)
     const current = stateRef.current
     if (!current.list) {
       setMessage({ tone: 'warn', text: 'No gate list on this phone — download it while online before using offline mode.' })
     } else {
       try {
         commit({ ...current, mode: 'offline' })
-        setMessage(fresh && fresh !== 'invalid_pin'
+        setMessage('list' in fresh
           ? { tone: 'ok', text: 'Offline mode on. Gate list was just updated.' }
           : { tone: 'warn', text: "Offline mode on. Couldn't update the gate list — using the one already on this phone." })
       } catch {
@@ -144,14 +150,16 @@ export function useGateOffline(eventId: string, pin: string) {
       } catch {
         res = null
       }
-      if (!res?.ok) {
-        setMessage({ tone: 'warn', text: res?.status === 403
-          ? 'Gate PIN no longer valid — scans are kept on this phone. Ask the organiser.'
-          : `Still offline — couldn't upload ${current.scans.length} scan${current.scans.length === 1 ? '' : 's'}. They are kept on this phone; try again.` })
+      // Only a real upload result may clear the phone's scans. A redirect to the
+      // login page (ended session) or any other reply keeps them.
+      const uploaded = (res?.data as { results?: { result: string }[] } | null)?.results
+      const failure = gateFetchFailure(res) ?? (Array.isArray(uploaded) ? null : 'server_error')
+      if (failure || !Array.isArray(uploaded)) {
+        setMessage({ tone: 'warn', text: uploadFailureMessage(failure ?? 'server_error', res?.status ?? null, current.scans.length) })
         setAction(null)
         return null
       }
-      const results = ((res.data as { results?: { result: string }[] })?.results) ?? []
+      const results = uploaded
       summary = {
         recorded: results.filter(r => r.result === 'recorded' || r.result === 'already_uploaded').length,
         doubleEntries: results.filter(r => r.result === 'double_entry').length,
@@ -162,7 +170,7 @@ export function useGateOffline(eventId: string, pin: string) {
 
     commit({ ...stateRef.current, mode: 'online', scans: [] })
     const fresh = await fetchList(QUICK_UPDATE_MS)
-    if (fresh && fresh !== 'invalid_pin') saveList(fresh)
+    if ('list' in fresh) saveList(fresh.list)
 
     const problems = summary.doubleEntries + summary.voided + summary.rejected
     setMessage({
