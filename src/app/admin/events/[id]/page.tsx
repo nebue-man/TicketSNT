@@ -37,7 +37,7 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
           <p className="meta mt-1">{event.venue} · {eventDate}</p>
         </div>
         <nav className="flex flex-wrap items-center gap-2" aria-label="Event">
-          <Link href={`/admin/events/${id}/reservations`} className="btn btn-primary btn-sm">Reservations</Link>
+          <Link href={`/admin/events/${id}/reservations`} className="btn btn-secondary btn-sm">Reservations</Link>
           <Link href={`/admin/events/${id}/tiers`} className="btn btn-secondary btn-sm">Tiers</Link>
           <Link href={`/gate/${id}`} className="btn btn-secondary btn-sm">Gate</Link>
           <Link href={`/admin/events/${id}/edit`} className="btn btn-secondary btn-sm">Edit</Link>
