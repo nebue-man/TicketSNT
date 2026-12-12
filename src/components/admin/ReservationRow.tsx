@@ -2,10 +2,10 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import type { Reservation } from '@/types/database'
+import type { AdminReservation } from '@/lib/data/admin/reservations'
 
 type Props = {
-  reservation: Reservation & { items: { ticket_type_name: string; quantity: number }[] }
+  reservation: AdminReservation
 }
 
 export function ReservationRow({ reservation: r }: Props) {
@@ -39,6 +39,7 @@ export function ReservationRow({ reservation: r }: Props) {
           <div className="flex items-center gap-3 mb-1 flex-wrap">
             <span className="h3">{r.buyer_name}</span>
             <span className="mono text-muted text-[13px]">{r.id}</span>
+            {r.admitted && <span className="badge" data-status="admitted">Admitted</span>}
             {isVoid && <span className="badge" data-status="void">Voided</span>}
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-1 meta">

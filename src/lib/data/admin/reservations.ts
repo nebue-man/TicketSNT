@@ -23,29 +23,29 @@ export async function getEventStats(eventId: string): Promise<TierStat[]> {
 
 // A table query, not a database function, so callDb can't cover it without new
 // SQL (a migration). Left on the query builder for now (ADR-0006).
-export async function getReservationsForEvent(
-  eventId: string,
-  search?: string
-): Promise<(Reservation & { items: { ticket_type_name: string; quantity: number }[] })[]> {
+/** A Reservation as the admin buyers list shows it. */
+export type AdminReservation = Reservation & {
+  items: { ticket_type_name: string; quantity: number }[]
+  admitted: boolean // has an Admission (a Scan), from any gate or the box office
+}
+
+/** Every Reservation for the event, newest first. The page searches them (buyers-list). */
+export async function getReservationsForEvent(eventId: string): Promise<AdminReservation[]> {
   if (!isUuid(eventId)) return []
   const supabase = createAdminClient()
 
-  let query = supabase
+  const query = supabase
     .from('reservations')
     .select(`
       *,
       reservation_items (
         quantity,
         ticket_types ( name )
-      )
+      ),
+      scan_logs ( id )
     `)
     .eq('event_id', eventId)
     .order('created_at', { ascending: false })
-
-  if (search) {
-    const term = `%${search}%`
-    query = query.or(`buyer_name.ilike.${term},nic.ilike.${term},id.ilike.${term}`)
-  }
 
   const { data, error } = await query
   if (error) {
@@ -60,7 +60,10 @@ export async function getReservationsForEvent(
       ticket_type_name: i.ticket_types?.name ?? '(deleted)',
       quantity: i.quantity,
     }))
-    return { ...(r as unknown as Reservation), items }
+    // One Scan at most per Reservation (unique), so the API gives an object or null.
+    const scan = r.scan_logs
+    const admitted = Array.isArray(scan) ? scan.length > 0 : scan != null
+    return { ...(r as unknown as Reservation), items, admitted }
   })
 }
 
