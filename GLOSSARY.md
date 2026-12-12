@@ -41,8 +41,12 @@ A phone used by gate staff to **Scan** tickets for one event; plan one per 400 g
 _Avoid_: Scanner, device, gate device
 
 **Gate list**:
-The snapshot of an event's **Reservations** and **Admissions** that gate staff download to a **Gate phone** before **Doors**, used only in offline mode.
+The snapshot of an event's **Reservations** and **Admissions** that gate staff download to a **Gate phone** before **Doors**. It's used for scanning in offline mode and to show the **Guest list**.
 _Avoid_: Offline list, cache, ticket list
+
+**Guest list**:
+The gate screen showing which of an event's **Reservations** are admitted and which aren't yet, built from the **Gate list** plus the phone's own **Offline scans**. Online, it refreshes the Gate list first. It's view-only: it can't admit anyone.
+_Avoid_: Check-in list, attendance
 
 **Offline scan**:
 A **Scan** decided on the **Gate phone** from its **Gate list**, made while staff have switched the phone to offline mode; it reaches the server only when staff switch the phone back online.

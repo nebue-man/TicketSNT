@@ -15,6 +15,7 @@ import {
 const QUICK_UPDATE_MS = 4000
 const DOWNLOAD_MS = 20000
 const UPLOAD_MS = 20000
+const GUEST_LIST_MS = 8000
 
 export interface UploadSummary {
   recorded: number
@@ -108,6 +109,18 @@ export function useGateOffline(eventId: string, pin: string) {
     if ('failure' in got) setMessage({ tone: 'warn', text: downloadFailureMessage(got.failure, got.status) })
     else if (saveList(got.list)) setMessage({ tone: 'ok', text: 'Gate list downloaded.' })
     setAction(null)
+  }, [fetchList, saveList])
+
+  /**
+   * For the Guest list: online, refresh the Gate list first so it includes other
+   * gates' Admissions. Offline, or if that fails, the saved list is used.
+   * Returns why it couldn't refresh, or null.
+   */
+  const refreshForGuestList = useCallback(async (): Promise<string | null> => {
+    if (stateRef.current.mode === 'offline') return null
+    const got = await fetchList(GUEST_LIST_MS)
+    if ('failure' in got) return downloadFailureMessage(got.failure, got.status)
+    return saveList(got.list) ? null : "This phone couldn't store the gate list (storage full or blocked)."
   }, [fetchList, saveList])
 
   /** Tries a quick list update first; goes offline with the list it has if that fails. */
@@ -213,5 +226,5 @@ export function useGateOffline(eventId: string, pin: string) {
     },
   }), [scanOffline])
 
-  return { state, phone, action, message, nameThisPhone, download, goOffline, goOnline, scanning, dismissMessage: () => setMessage(null) }
+  return { state, phone, action, message, nameThisPhone, download, goOffline, goOnline, refreshForGuestList, scanning, dismissMessage: () => setMessage(null) }
 }
