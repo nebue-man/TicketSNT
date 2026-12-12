@@ -55,6 +55,13 @@ describe('admin events', () => {
     expect(await events.getAdminEvent(eventId)).toMatchObject({ status: 'closed' })
   })
 
+  it('refuses to close an archived event, which stays archived', async () => {
+    const { eventId } = await seedEvent(t.db)
+    await events.archiveEvent(eventId)
+    expect(await events.closeEvent(eventId)).toEqual({ ok: false, reason: 'archived' })
+    expect(await events.getAdminEvent(eventId)).toMatchObject({ status: 'archived' })
+  })
+
   it('deletes an event with no Reservations', async () => {
     const { eventId } = await seedEvent(t.db)
     expect(await events.deleteEvent(eventId)).toEqual({ ok: true })
@@ -79,7 +86,7 @@ describe('admin events', () => {
     expect(await events.restoreEvent(eventId)).toEqual({ ok: false, reason: 'not_archived' })
   })
 
-  it.each(['deleteEvent', 'archiveEvent', 'restoreEvent'] as const)('%s refuses an event that does not exist', async fn => {
+  it.each(['closeEvent', 'deleteEvent', 'archiveEvent', 'restoreEvent'] as const)('%s refuses an event that does not exist', async fn => {
     expect(await events[fn](NOBODY)).toEqual({ ok: false, reason: 'not_found' })
   })
 
