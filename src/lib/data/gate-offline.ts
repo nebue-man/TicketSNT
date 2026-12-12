@@ -3,8 +3,11 @@ import { toGateList, type OfflineScan } from '@/lib/gate-offline/gate-list'
 
 type RpcCall = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
 
+// Called on the client, never detached: supabase-js's rpc uses `this`, and a
+// detached rpc threw before reaching the database (a bare 500, nothing logged).
 function rpc(): RpcCall {
-  return createAdminClient().rpc as unknown as RpcCall
+  const client = createAdminClient()
+  return (fn, args) => (client.rpc as unknown as RpcCall).call(client, fn, args)
 }
 
 // `payload` is the gate_get_list result as-is (no email, phone or NIC in it);
