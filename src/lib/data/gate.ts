@@ -1,6 +1,6 @@
 import { callDb } from '@/lib/data/db'
 import { getDoorCount } from '@/lib/data/admin/door-count'
-import type { ScanItem, ScanWire, WireDoorCount } from '@/lib/gate-scan/outcome'
+import type { ScanItem, ScanWire, WireDoorCount, WireReservation } from '@/lib/gate-scan/outcome'
 
 export type { GateDoorCount } from '@/lib/gate-scan/outcome'
 
@@ -9,10 +9,16 @@ export type ScanResult =
   | { ok: true; reservation: ScannedReservation; alreadyScanned: true; scannedAt: string }
   | { ok: false; error: 'invalid_pin' | 'not_found' | 'wrong_event' | 'voided' | 'unknown' }
 
-/** What a Gate phone may know about a scanned Reservation: no email or phone (ADR-0004). */
+/**
+ * What an online Scan tells the Gate phone about a Reservation. The buyer's
+ * phone and email come only from an online Scan, never in the Gate list
+ * (ADR-0004); they are missing until migration 0015 has run.
+ */
 export interface ScannedReservation {
   id: string
   buyer_name: string
+  buyer_phone?: string
+  buyer_email?: string
   items: ScanItem[]
 }
 
@@ -23,6 +29,8 @@ interface ScanPayload {
   code: ScanCode
   reservation_id?: string
   buyer_name?: string
+  buyer_phone?: string | null
+  buyer_email?: string | null
   items?: ScanItem[]
   scanned_at?: string
 }
@@ -49,6 +57,8 @@ export async function scanReservation(
       buyer_name: data.buyer_name!,
       items:      data.items ?? [],
     }
+    if (typeof data.buyer_phone === 'string') reservation.buyer_phone = data.buyer_phone
+    if (typeof data.buyer_email === 'string') reservation.buyer_email = data.buyer_email
     if (data.code === 'already_scanned') {
       return { ok: true, reservation, alreadyScanned: true, scannedAt: data.scanned_at! }
     }
@@ -97,7 +107,13 @@ export async function decideScan(reservationId: string, eventId: string, gatePin
 
   const doorCount = await loadDoorCount(eventId)
 
-  const reservation = { id: result.reservation.id, buyerName: result.reservation.buyer_name, items: result.reservation.items }
+  const { buyer_name, buyer_phone, buyer_email, items } = result.reservation
+  const reservation: WireReservation = {
+    id: result.reservation.id, buyerName: buyer_name,
+    ...(buyer_phone !== undefined && { buyerPhone: buyer_phone }),
+    ...(buyer_email !== undefined && { buyerEmail: buyer_email }),
+    items,
+  }
   return result.alreadyScanned
     ? { outcome: 'already_scanned', reservation, admittedAt: result.scannedAt, doorCount }
     : { outcome: 'admitted', reservation, doorCount }

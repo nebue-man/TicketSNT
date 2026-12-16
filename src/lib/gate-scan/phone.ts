@@ -77,11 +77,11 @@ export function createGateScan({ eventId, pin, send, offline }: {
       doorCount = wire.doorCount.status === 'withheld' ? { kind: 'hidden' } : { kind: 'unavailable' }
     }
 
-    const outcome: ScanOutcome =
-      wire.outcome === 'not_admitted' ? notAdmitted(wire.reservationId, wire.reason)
-      : wire.outcome === 'admitted'
-        ? { kind: 'admitted', reservationId: wire.reservation.id, buyerName: wire.reservation.buyerName, items: wire.reservation.items, offline: false }
-        : { kind: 'already_scanned', reservationId: wire.reservation.id, buyerName: wire.reservation.buyerName, items: wire.reservation.items, admittedAt: wire.admittedAt, offline: false }
+    if (wire.outcome === 'not_admitted') return { outcome: notAdmitted(wire.reservationId, wire.reason), doorCount }
+    const { id, items, ...buyer } = wire.reservation
+    const outcome: ScanOutcome = wire.outcome === 'admitted'
+      ? { kind: 'admitted', reservationId: id, ...buyer, items, offline: false }
+      : { kind: 'already_scanned', reservationId: id, ...buyer, items, admittedAt: wire.admittedAt, offline: false }
     return { outcome, doorCount }
   }
 

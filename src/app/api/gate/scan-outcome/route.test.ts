@@ -27,13 +27,13 @@ describe('POST /api/gate/scan-outcome', () => {
     answers.admin_get_door_count = async () => ({ data: COUNT, error: null })
   })
 
-  it('answers an Admission with the reservation and the live Door count', async () => {
+  it("answers an Admission with the reservation, the buyer's phone and email, and the live Door count", async () => {
     scanAnswers(ADMITTED)
     expect(await scan()).toEqual({
       status: 200,
       body: {
         outcome: 'admitted',
-        reservation: { id: 'RES-AAAAAA', buyerName: 'Amal', items: [{ ticket_type_name: 'General', quantity: 2 }] },
+        reservation: { id: 'RES-AAAAAA', buyerName: 'Amal', buyerPhone: '0771234567', buyerEmail: 'amal@example.com', items: [{ ticket_type_name: 'General', quantity: 2 }] },
         doorCount: { status: 'live', ticketsAdmitted: 312, ticketsSold: 800 },
       },
     })

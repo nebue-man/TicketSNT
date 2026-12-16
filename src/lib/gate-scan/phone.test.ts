@@ -32,6 +32,25 @@ describe('createGateScan: online', () => {
     expect(r.outcome).toMatchObject({ kind: 'admitted', items })
   })
 
+  it("shows the buyer's phone and email with the outcome", async () => {
+    const res = { ...RES, buyerPhone: '0771234567', buyerEmail: 'amal@example.com' }
+    const admitted = await gate(answers({ outcome: 'admitted', reservation: res, doorCount: LIVE })).scan('RES-AAAAAA')
+    expect(admitted.outcome).toMatchObject({ kind: 'admitted', buyerPhone: '0771234567', buyerEmail: 'amal@example.com' })
+    const again = await gate(answers({ outcome: 'already_scanned', reservation: res, admittedAt: '2026-12-20T14:00:00Z', doorCount: LIVE })).scan('RES-AAAAAA')
+    expect(again.outcome).toMatchObject({ kind: 'already_scanned', buyerPhone: '0771234567', buyerEmail: 'amal@example.com' })
+  })
+
+  it('still shows Admitted when the server sends no phone or email', async () => {
+    const r = await gate(answers({ outcome: 'admitted', reservation: RES, doorCount: LIVE })).scan('RES-AAAAAA')
+    expect(r.outcome.kind).toBe('admitted')
+    expect(r.outcome).not.toHaveProperty('buyerPhone')
+  })
+
+  it('shows Not checked when the phone or email is not text', async () => {
+    const r = await gate(answers({ outcome: 'admitted', reservation: { ...RES, buyerPhone: 771234567 }, doorCount: LIVE })).scan('RES-AAAAAA')
+    expect(r.outcome.kind).toBe('not_checked')
+  })
+
   it('sends the event, the gate PIN and the Reservation ID', async () => {
     const send = vi.fn<ScanSend>(answers({ outcome: 'admitted', reservation: RES, doorCount: LIVE }))
     await gate(send).scan('RES-AAAAAA')
