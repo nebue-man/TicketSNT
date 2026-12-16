@@ -22,6 +22,8 @@ export interface TicketType {
   capacity: number
   sold: number
   sort_order: number
+  /** Set on a table Tier: one ticket is one whole Table for this many guests (ADR-0007). null = standing tickets. */
+  guests_per_table: number | null
 }
 
 export interface Reservation {
@@ -80,7 +82,7 @@ export type Database = {
       }
       ticket_types: {
         Row: TicketType
-        Insert: Omit<TicketType, 'id' | 'sold'> & { id?: string; sold?: number }
+        Insert: Omit<TicketType, 'id' | 'sold' | 'guests_per_table'> & { id?: string; sold?: number; guests_per_table?: number | null }
         Update: Partial<Omit<TicketType, 'id'>>
         Relationships: []
       }

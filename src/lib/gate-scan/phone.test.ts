@@ -26,6 +26,12 @@ describe('createGateScan: online', () => {
     })
   })
 
+  it("shows the Reservation's Tables with the outcome", async () => {
+    const items = [{ ticket_type_name: 'VIP', quantity: 1, tables: ['A1'], guests_per_table: 8 }]
+    const r = await gate(answers({ outcome: 'admitted', reservation: { ...RES, items }, doorCount: LIVE })).scan('RES-AAAAAA')
+    expect(r.outcome).toMatchObject({ kind: 'admitted', items })
+  })
+
   it('sends the event, the gate PIN and the Reservation ID', async () => {
     const send = vi.fn<ScanSend>(answers({ outcome: 'admitted', reservation: RES, doorCount: LIVE }))
     await gate(send).scan('RES-AAAAAA')

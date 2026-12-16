@@ -1,6 +1,6 @@
 import { callDb } from '@/lib/data/db'
 import { getDoorCount } from '@/lib/data/admin/door-count'
-import type { ScanWire, WireDoorCount } from '@/lib/gate-scan/outcome'
+import type { ScanItem, ScanWire, WireDoorCount } from '@/lib/gate-scan/outcome'
 
 export type { GateDoorCount } from '@/lib/gate-scan/outcome'
 
@@ -13,7 +13,7 @@ export type ScanResult =
 export interface ScannedReservation {
   id: string
   buyer_name: string
-  items: { ticket_type_name: string; quantity: number }[]
+  items: ScanItem[]
 }
 
 type ScanCode = 'admitted' | 'already_scanned' | 'invalid_pin' | 'not_found' | 'wrong_event' | 'voided'
@@ -23,7 +23,7 @@ interface ScanPayload {
   code: ScanCode
   reservation_id?: string
   buyer_name?: string
-  items?: { ticket_type_name: string; quantity: number }[]
+  items?: ScanItem[]
   scanned_at?: string
 }
 

@@ -1,6 +1,6 @@
 import { callDb, DbFailure, isUuid, type DbWrite } from '@/lib/data/db'
 import type { Reservation } from '@/types/database'
-
+import type { TicketLine } from '@/lib/tables'
 
 export interface TierStat {
   id: string
@@ -9,20 +9,21 @@ export interface TierStat {
   capacity: number
   sold: number
   remaining: number
+  guests_per_table: number | null // a table Tier: counts are Tables (ADR-0007)
 }
 
 /** Tickets sold and remaining per tier. Throws DbFailure if the database can't answer. */
 export async function getEventStats(eventId: string): Promise<TierStat[]> {
   if (!isUuid(eventId)) return []
-  const r = await callDb<{ id: string; name: string; price: number; capacity: number; sold: number }[]>(
+  const r = await callDb<{ id: string; name: string; price: number; capacity: number; sold: number; guests_per_table?: number | null }[]>(
     'admin_get_tiers', { p_event_id: eventId })
   if (r.kind !== 'ok') throw new DbFailure('admin_get_tiers')
-  return (r.data ?? []).map(t => ({ ...t, remaining: t.capacity - t.sold }))
+  return (r.data ?? []).map(t => ({ ...t, guests_per_table: t.guests_per_table ?? null, remaining: t.capacity - t.sold }))
 }
 
 /** A Reservation as the admin buyers list shows it. */
 export type AdminReservation = Reservation & {
-  items: { ticket_type_name: string; quantity: number }[]
+  items: TicketLine[] // each Tier's tickets, with its Tables (ADR-0007)
   admitted: boolean // has an Admission (a Scan), from any gate or the box office
 }
 

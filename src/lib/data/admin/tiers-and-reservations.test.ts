@@ -53,7 +53,7 @@ describe('admin tiers', () => {
   })
 
   it('adds a tier', async () => {
-    expect(await tiers.createTier(ids.eventId, { name: 'Balcony', price: 2500, capacity: 50, sort_order: 3 })).toEqual({ ok: true })
+    expect(await tiers.createTier(ids.eventId, { name: 'Balcony', price: 2500, capacity: 50, sort_order: 3 })).toEqual({ ok: true, id: expect.any(String) })
     expect((await tiers.getTiersForEvent(ids.eventId)).map(x => x.name)).toEqual(['General', 'VIP', 'Balcony'])
   })
 
@@ -116,5 +116,31 @@ describe('Door count', () => {
   it('is null, shown as unavailable, when the database cannot answer', async () => {
     await t.db.exec('DROP FUNCTION admin_get_door_count(uuid)')
     expect(await getDoorCount(ids.eventId)).toBeNull()
+  })
+})
+
+describe("a Tier's Tables", () => {
+  it('sets the Tables and lists them with the Reservation holding each', async () => {
+    expect(await tiers.setTierTables(ids.vipId, ['A1', 'A2'], 8)).toEqual({ ok: true })
+    await reserve('RES-AAAAAA', [ids.vipId, 1])
+    expect(await tiers.getTablesForEvent(ids.eventId)).toEqual([
+      { ticketTypeId: ids.vipId, label: 'A1', reservationId: 'RES-AAAAAA' },
+      { ticketTypeId: ids.vipId, label: 'A2', reservationId: null },
+    ])
+  })
+
+  it('names the Table a refusal is about', async () => {
+    await tiers.setTierTables(ids.vipId, ['A1'], 8)
+    await reserve('RES-AAAAAA', [ids.vipId, 1])
+    expect(await tiers.setTierTables(ids.vipId, ['A2'], 8)).toEqual({ ok: false, reason: 'taken', label: 'A1' })
+    expect(await tiers.setTierTables(ids.generalId, ['A1'], 8)).toEqual({ ok: false, reason: 'other_tier', label: 'A1' })
+    await reserve('RES-BBBBBB', [ids.generalId, 1])
+    expect(await tiers.setTierTables(ids.generalId, ['G1'], 8)).toEqual({ ok: false, reason: 'has_bookings' })
+    expect(await tiers.setTierTables('foo', ['A1'], 8)).toEqual({ ok: false, reason: 'not_found' })
+  })
+
+  it('answers failed when the database cannot answer', async () => {
+    await t.db.exec('DROP FUNCTION admin_set_tier_tables(uuid, jsonb, int)')
+    expect(await tiers.setTierTables(ids.vipId, ['A1'], 8)).toEqual({ ok: false, reason: 'failed' })
   })
 })

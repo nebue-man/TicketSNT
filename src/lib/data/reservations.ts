@@ -2,13 +2,15 @@ import { callDb } from '@/lib/data/db'
 import { generateReservationId } from '@/lib/utils/reservation-id'
 import type { ReservationInput } from '@/lib/utils/validate-reservation'
 import type { DoorSale } from '@/lib/utils/validate-door-sale'
+import { readTicketLine, type TicketLine } from '@/lib/tables'
 
 /** Raised by create_reservation as `code:ticket_type_id` (migration 0004). */
 const REFUSALS = ['capacity_exceeded', 'ticket_type_not_found'] as const
 export type ReservationRefusal = (typeof REFUSALS)[number]
 
 export type ReservationResult =
-  | { ok: true; reservationId: string }
+  // items: each Tier's tickets with the Tables given (ADR-0007); null if they couldn't be read back.
+  | { ok: true; reservationId: string; items: TicketLine[] | null }
   | { ok: false; error: ReservationRefusal | 'failed' }
 
 /**
@@ -35,5 +37,12 @@ export async function createReservation(
   const r = await callDb<string, ReservationRefusal>(doorSale ? 'create_door_sale' : 'create_reservation', args, REFUSALS)
   if (r.kind === 'refused') return { ok: false, error: r.code }
   if (r.kind === 'failed' || typeof r.data !== 'string') return { ok: false, error: 'failed' }
-  return { ok: true, reservationId: r.data }
+  return { ok: true, reservationId: r.data, items: await readItems(r.data) }
+}
+
+/** The new Reservation's tickets and Tables. The Reservation is saved either way, so a failed read is null, not a failure. */
+async function readItems(reservationId: string): Promise<TicketLine[] | null> {
+  const r = await callDb<unknown[]>('reservation_items_json', { p_reservation_id: reservationId })
+  if (r.kind !== 'ok' || !Array.isArray(r.data)) return null
+  return r.data.map(readTicketLine).filter((i): i is TicketLine => i !== null)
 }

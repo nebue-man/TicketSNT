@@ -108,14 +108,14 @@ export function GuestListView({ offline, onClose }: { offline: ReturnType<typeof
 }
 
 function TabButton({ active, onClick, label, count }: {
-  active: boolean; onClick: () => void; label: string; count: { reservations: number; tickets: number }
+  active: boolean; onClick: () => void; label: string; count: { reservations: number; guests: number }
 }) {
   return (
     <button role="tab" aria-selected={active} onClick={onClick}
       className={`btn h-auto py-2 px-3 flex-col items-start text-left ${active ? '' : 'btn-secondary'}`}>
       <span className="text-[15px] font-medium">{label}</span>
       <span className="text-[13px] opacity-80 tabular-nums">
-        {plural(count.reservations, 'person', 'people')} · {plural(count.tickets, 'ticket')}
+        {plural(count.reservations, 'reservation')} · {plural(count.guests, 'guest')}
       </span>
     </button>
   )
@@ -127,7 +127,7 @@ function GuestItem({ row, voided = false }: { row: GuestRow; voided?: boolean })
       <div className="min-w-0">
         <p className="font-medium truncate">{row.buyerName || 'No name'}</p>
         <p className="meta text-[13px]">
-          <span className="mono">{row.reservationId}</span> · {row.ticketSummary || plural(row.tickets, 'ticket')}
+          <span className="mono">{row.reservationId}</span> · {row.ticketSummary || plural(row.guests, 'guest')}
         </p>
       </div>
       <span className="text-[13px] text-muted tabular-nums shrink-0 pt-0.5">

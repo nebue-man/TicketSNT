@@ -33,11 +33,11 @@ describe('guestList', () => {
     expect(ids(g.voided)).toEqual(['RES-DDDDDD'])
   })
 
-  it('counts people and tickets for each tab, never counting voided tickets', () => {
+  it('counts reservations and guests for each tab, never counting voided ones', () => {
     const g = guestList(LIST, [], '')
     expect(g.counts).toEqual({
-      notYetAdmitted: { reservations: 2, tickets: 5 },
-      admitted: { reservations: 2, tickets: 3 },
+      notYetAdmitted: { reservations: 2, guests: 5 },
+      admitted: { reservations: 2, guests: 3 },
       voided: 1,
     })
   })
@@ -50,7 +50,7 @@ describe('guestList', () => {
 
   it('describes the tickets of each row', () => {
     const g = guestList(LIST, [], '')
-    expect(g.admitted[0]).toMatchObject({ buyerName: 'amal Silva', tickets: 2, ticketSummary: '1× General, 1× VIP' })
+    expect(g.admitted[0]).toMatchObject({ buyerName: 'amal Silva', guests: 2, ticketSummary: '1× General, 1× VIP' })
   })
 
   it.each([
@@ -65,7 +65,22 @@ describe('guestList', () => {
 
   it('keeps showing the event totals in the counts while searching', () => {
     const g = guestList(LIST, [], 'perera')
-    expect(g.counts.notYetAdmitted).toEqual({ reservations: 2, tickets: 5 })
-    expect(g.counts.admitted).toEqual({ reservations: 2, tickets: 3 })
+    expect(g.counts.notYetAdmitted).toEqual({ reservations: 2, guests: 5 })
+    expect(g.counts.admitted).toEqual({ reservations: 2, guests: 3 })
+  })
+})
+
+describe("guestList: a Reservation's Tables", () => {
+  it('names the Tables in the ticket summary', () => {
+    const list: GateList = { ...LIST, reservations: {
+      'RES-FFFFFF': { buyerName: 'Fathima', void: false, admittedAt: null, items: [
+        { ticket_type_name: 'General', quantity: 2, tables: [], guests_per_table: null },
+        { ticket_type_name: 'VIP', quantity: 2, tables: ['A1', 'A4'], guests_per_table: 8 },
+      ] },
+    } }
+    const row = guestList(list, [], '').notYetAdmitted[0]
+    expect(row.ticketSummary).toBe('2× General, 2× VIP (Tables A1, A4)')
+    // Counted as guests, like the Door count: 2 standing + 2 Tables of 8.
+    expect(row.guests).toBe(18)
   })
 })

@@ -1,12 +1,12 @@
 // The gate-scan module's shared definitions (ADR-0005): what a Scan outcome is,
 // the words gate staff see for each Not admitted reason, and what the scan API
 // sends to a Gate phone. Used by both the server and the phone, so it imports
-// nothing from either.
+// nothing from either (only the pure Tables helper).
 
-export interface ScanItem {
-  ticket_type_name: string
-  quantity: number
-}
+import { readTicketLine, type TicketLine } from '@/lib/tables'
+
+/** One Tier's tickets in a scanned Reservation, with its Tables (ADR-0007). */
+export type ScanItem = TicketLine
 
 /** The Door count as a Gate phone shows it. */
 export interface GateDoorCount {
@@ -91,8 +91,9 @@ function parseReservation(v: unknown): WireReservation | null {
   if (!isObj(v) || typeof v.id !== 'string' || typeof v.buyerName !== 'string' || !Array.isArray(v.items)) return null
   const items: ScanItem[] = []
   for (const i of v.items) {
-    if (!isObj(i) || typeof i.ticket_type_name !== 'string' || !isNum(i.quantity)) return null
-    items.push({ ticket_type_name: i.ticket_type_name, quantity: i.quantity })
+    const line = readTicketLine(i)
+    if (!line) return null
+    items.push(line)
   }
   return { id: v.id, buyerName: v.buyerName, items }
 }

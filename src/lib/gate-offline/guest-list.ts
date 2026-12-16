@@ -2,29 +2,37 @@
 // isn't yet, from the phone's Gate list plus its own Offline scans. Pure — no
 // storage, no network.
 
-import type { GateList, OfflineScan } from './gate-list'
+import type { GateList, GateListItem, OfflineScan } from './gate-list'
+import { guestsIn } from '@/lib/tables'
 
 export interface GuestRow {
   reservationId: string
   buyerName: string
-  tickets: number
-  ticketSummary: string      // e.g. "2× General, 1× VIP"
+  guests: number             // a Table counts as its Guests per Table, as in the Door count
+  ticketSummary: string      // e.g. "2× General, 1× VIP (Table A1)"
   admittedAt: string | null
 }
 
 export interface GuestList {
   notYetAdmitted: GuestRow[] // by buyer name
   admitted: GuestRow[]       // latest Admission first
-  voided: GuestRow[]         // by buyer name; not counted as tickets
+  voided: GuestRow[]         // by buyer name; not counted
   counts: {
-    notYetAdmitted: { reservations: number; tickets: number }
-    admitted: { reservations: number; tickets: number }
+    notYetAdmitted: { reservations: number; guests: number }
+    admitted: { reservations: number; guests: number }
     voided: number
   }
 }
 
+/** "2× VIP (Tables A1, A4)": a Tier's tickets with its Tables (ADR-0007). */
+function summarise(i: GateListItem): string {
+  const tables = i.tables ?? []
+  const named = tables.length ? ` (${tables.length > 1 ? 'Tables' : 'Table'} ${tables.join(', ')})` : ''
+  return `${i.quantity}× ${i.ticket_type_name}${named}`
+}
+
 const byName = (a: GuestRow, b: GuestRow) => a.buyerName.localeCompare(b.buyerName, undefined, { sensitivity: 'base' })
-const tally = (rows: GuestRow[]) => ({ reservations: rows.length, tickets: rows.reduce((n, r) => n + r.tickets, 0) })
+const tally = (rows: GuestRow[]) => ({ reservations: rows.length, guests: rows.reduce((n, r) => n + r.guests, 0) })
 
 export function guestList(list: GateList, offlineScans: readonly OfflineScan[], query: string): GuestList {
   const scannedHere = new Map(offlineScans.map(s => [s.reservationId, s.scannedAt]))
@@ -36,8 +44,8 @@ export function guestList(list: GateList, offlineScans: readonly OfflineScan[], 
     const row: GuestRow = {
       reservationId,
       buyerName: entry.buyerName,
-      tickets: entry.items.reduce((n, i) => n + i.quantity, 0),
-      ticketSummary: entry.items.map(i => `${i.quantity}× ${i.ticket_type_name}`).join(', '),
+      guests: entry.items.reduce((n, i) => n + guestsIn(i), 0),
+      ticketSummary: entry.items.map(summarise).join(', '),
       admittedAt: entry.admittedAt ?? scannedHere.get(reservationId) ?? null,
     }
     if (entry.void) voided.push(row)

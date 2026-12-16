@@ -56,5 +56,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: result.error }, { status })
   }
 
-  return NextResponse.json({ reservationId: result.reservationId }, { status: 201 })
+  return NextResponse.json({ reservationId: result.reservationId, items: result.items }, { status: 201 })
 }

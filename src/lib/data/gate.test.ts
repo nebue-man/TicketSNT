@@ -25,7 +25,7 @@ describe('decideScan', () => {
   it('admits a Reservation, with the Door count after the Scan, and no buyer email or phone', async () => {
     expect(await decideScan('res-aaaaaa', ids.eventId, '1234')).toEqual({
       outcome: 'admitted',
-      reservation: { id: 'RES-AAAAAA', buyerName: 'Amal', items: [{ ticket_type_name: 'General', quantity: 2 }] },
+      reservation: { id: 'RES-AAAAAA', buyerName: 'Amal', items: [{ ticket_type_name: 'General', quantity: 2, tables: [], guests_per_table: null }] },
       doorCount: { status: 'live', ticketsAdmitted: 2, ticketsSold: 2 },
     })
   })

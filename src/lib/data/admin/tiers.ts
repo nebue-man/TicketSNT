@@ -11,15 +11,15 @@ export async function getTiersForEvent(eventId: string): Promise<TicketType[]> {
 
 export async function createTier(eventId: string, tier: {
   name: string; price: number; capacity: number; sort_order: number
-}): Promise<DbWrite> {
-  const r = await callDb('admin_create_tier', {
+}): Promise<{ ok: true; id: string } | { ok: false; reason: 'failed' }> {
+  const r = await callDb<string>('admin_create_tier', {
     p_event_id:   eventId,
     p_name:       tier.name,
     p_price:      tier.price,
     p_capacity:   tier.capacity,
     p_sort_order: tier.sort_order,
   })
-  return r.kind === 'ok' ? { ok: true } : { ok: false, reason: 'failed' }
+  return r.kind === 'ok' && typeof r.data === 'string' ? { ok: true, id: r.data } : { ok: false, reason: 'failed' }
 }
 
 /** Changes only the fields in `patch`. Not atomic: reads the tier, then writes it back (candidate #3). */
@@ -56,5 +56,52 @@ export async function deleteTier(id: string): Promise<DbWrite<'not_found' | 'has
   if (r.data === 'has_bookings') return { ok: false, reason: 'has_bookings' }
   if (r.data === 'ok') return { ok: true }
   console.error('[admin_delete_tier] unexpected answer:', r.data)
+  return { ok: false, reason: 'failed' }
+}
+
+/** One Table of the event as the admin sees it (ADR-0007). reservationId null = free. */
+export interface AdminTable {
+  ticketTypeId: string
+  label: string
+  reservationId: string | null
+}
+
+/** Every Table of the event, by Tier then list order. Throws DbFailure if the database can't answer. */
+export async function getTablesForEvent(eventId: string): Promise<AdminTable[]> {
+  if (!isUuid(eventId)) return []
+  const r = await callDb<{ ticket_type_id: string; label: string; reservation_id: string | null }[]>(
+    'admin_get_tier_tables', { p_event_id: eventId })
+  if (r.kind !== 'ok') throw new DbFailure('admin_get_tier_tables')
+  return (r.data ?? []).map(t => ({ ticketTypeId: t.ticket_type_id, label: t.label, reservationId: t.reservation_id }))
+}
+
+/** Why a Tier's Tables couldn't be set; `label` names the Table concerned. */
+export type SetTablesRefusal =
+  | { reason: 'not_found' | 'invalid_guests' | 'has_bookings' }
+  | { reason: 'invalid' | 'duplicate' | 'other_tier' | 'taken'; label: string }
+
+const LABELLED = ['invalid', 'duplicate', 'other_tier', 'taken'] as const
+
+/**
+ * Sets a Tier's Tables, in the order they're given out, and its Guests per
+ * Table; its capacity becomes the number of Tables. `labels` null turns Tables off.
+ */
+export async function setTierTables(
+  tierId: string,
+  labels: string[] | null,
+  guestsPerTable: number | null,
+): Promise<{ ok: true } | ({ ok: false } & SetTablesRefusal) | { ok: false; reason: 'failed' }> {
+  if (!isUuid(tierId)) return { ok: false, reason: 'not_found' }
+  const r = await callDb<string | null>('admin_set_tier_tables', {
+    p_tier_id: tierId, p_labels: labels, p_guests_per_table: guestsPerTable,
+  })
+  if (r.kind !== 'ok') return { ok: false, reason: 'failed' }
+  const answer = r.data ?? ''
+  if (answer === 'ok') return { ok: true }
+  if (answer === 'not_found' || answer === 'invalid_guests' || answer === 'has_bookings') return { ok: false, reason: answer }
+  const sep = answer.indexOf(':')
+  const code = answer.slice(0, sep) as (typeof LABELLED)[number]
+  if (sep > 0 && LABELLED.includes(code)) return { ok: false, reason: code, label: answer.slice(sep + 1) }
+  console.error('[admin_set_tier_tables] unexpected answer:', answer)
   return { ok: false, reason: 'failed' }
 }

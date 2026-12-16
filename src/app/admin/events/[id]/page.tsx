@@ -7,6 +7,7 @@ import { DoorCountCard } from '@/components/admin/DoorCountCard'
 import { getOfflineScanIssues } from '@/lib/data/gate-offline'
 import { OfflineScanIssues } from '@/components/admin/OfflineScanIssues'
 import { StatusBadge } from '@/components/admin/StatusBadge'
+import { guestsIn } from '@/lib/tables'
 
 export default async function EventDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -15,8 +16,9 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
   ])
   if (!event) notFound()
 
-  const totalCapacity = stats.reduce((s, t) => s + t.capacity, 0)
-  const totalSold = stats.reduce((s, t) => s + t.sold, 0)
+  // In guests, like the Door count: a Table counts as its Guests per Table (ADR-0007).
+  const totalCapacity = stats.reduce((s, t) => s + guestsIn({ quantity: t.capacity, guests_per_table: t.guests_per_table }), 0)
+  const totalSold = stats.reduce((s, t) => s + guestsIn({ quantity: t.sold, guests_per_table: t.guests_per_table }), 0)
   const totalRemaining = totalCapacity - totalSold
   const pct = totalCapacity > 0 ? Math.round((totalSold / totalCapacity) * 100) : 0
 
@@ -82,7 +84,7 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
                 <li key={tier.id} className="flex items-center justify-between gap-6 px-6 py-4">
                   <div className="min-w-0">
                     <p className="h3">{tier.name}</p>
-                    <p className="meta">LKR {tier.price.toLocaleString()}</p>
+                    <p className="meta">LKR {tier.price.toLocaleString()}{tier.guests_per_table && <> per table · up to {tier.guests_per_table} guests</>}</p>
                   </div>
                   <div className="flex items-center gap-6 shrink-0">
                     <div className="hidden sm:block w-32">
@@ -92,7 +94,7 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
                     </div>
                     <div className="text-right">
                       <p className="tabular-nums font-medium">{tier.sold} / {tier.capacity}</p>
-                      <p className="meta tabular-nums">{tier.remaining} left</p>
+                      <p className="meta tabular-nums">{tier.remaining} {tier.guests_per_table ? (tier.remaining === 1 ? 'table' : 'tables') + ' ' : ''}left</p>
                     </div>
                   </div>
                 </li>

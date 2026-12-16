@@ -31,6 +31,11 @@ describe('POST /api/reserve', () => {
     expect(await reserve(1)).toMatchObject({ status: 201, body: { reservationId: expect.stringMatching(/^RES-/) } })
   })
 
+  it('answers the Tables the Reservation was given', async () => {
+    await t.db.query(`SELECT admin_set_tier_tables($1, '["A1"]'::jsonb, 8)`, [ids.generalId])
+    expect(await reserve(1)).toMatchObject({ status: 201, body: { items: [{ ticket_type_name: 'General', tables: ['A1'], guests_per_table: 8 }] } })
+  })
+
   it('answers 409 capacity_exceeded when the tickets are gone', async () => {
     expect(await reserve(3)).toEqual({ status: 409, body: { error: 'capacity_exceeded' } })
   })

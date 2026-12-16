@@ -20,6 +20,9 @@ export function TicketTypeRow({ ticketType, quantity, onChange, max }: Props) {
   const soldOut = available <= 0
   const lowStock = !soldOut && available <= 10
   const selected = quantity > 0
+  // A table Tier: one ticket is one whole Table (ADR-0007).
+  const perTable = ticketType.guests_per_table !== null
+  const unit = (n: number) => perTable ? (n === 1 ? 'table' : 'tables') : ''
 
   return (
     <div
@@ -29,9 +32,11 @@ export function TicketTypeRow({ ticketType, quantity, onChange, max }: Props) {
       <div className="flex-1 min-w-0">
         <p className="h3 truncate">{ticketType.name}</p>
         <div className="flex items-center gap-3 flex-wrap">
-          <p className="meta tabular-nums">LKR {ticketType.price.toLocaleString()}</p>
+          <p className="meta tabular-nums">
+            LKR {ticketType.price.toLocaleString()}{perTable && <> per table · up to {ticketType.guests_per_table} guests</>}
+          </p>
           {soldOut && <span className="text-[13px] font-medium text-muted">Sold out</span>}
-          {lowStock && <span className="text-[13px] font-medium text-warn tabular-nums">{available} left</span>}
+          {lowStock && <span className="text-[13px] font-medium text-warn tabular-nums">{available} {unit(available)}{perTable ? ' ' : ''}left</span>}
         </div>
       </div>
 
@@ -47,7 +52,7 @@ export function TicketTypeRow({ ticketType, quantity, onChange, max }: Props) {
               −
             </button>
             <span key={quantity} className="min-w-7 text-center font-medium tabular-nums text-accent animate-scale-in" aria-live="polite">
-              {quantity}
+              {quantity}{perTable && <span className="sr-only"> {unit(quantity)}</span>}
             </span>
             <button
               type="button"
