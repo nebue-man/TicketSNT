@@ -39,10 +39,14 @@ describe('buyer-facing event reads', () => {
     expect(await events.getEventWithTicketTypes('foo')).toBeNull()
   })
 
-  it('lists only draft and published events as upcoming', async () => {
-    await t.db.exec(`UPDATE events SET status = 'closed'`)
-    const { eventId } = await seedEvent(t.db)
-    expect((await events.getUpcomingEvents()).map(e => e.id)).toEqual([eventId])
+  it('lists events in their Sales window: Published ones and leftover drafts, not Closed or Archived', async () => {
+    const draft = await seedEvent(t.db)
+    const closed = await seedEvent(t.db)
+    const archived = await seedEvent(t.db)
+    await t.db.query(`UPDATE events SET status = 'draft' WHERE id = $1`, [draft.eventId])
+    await t.db.query(`UPDATE events SET status = 'closed' WHERE id = $1`, [closed.eventId])
+    await t.db.query(`UPDATE events SET status = 'archived' WHERE id = $1`, [archived.eventId])
+    expect((await events.getUpcomingEvents()).map(e => e.id).sort()).toEqual([ids.eventId, draft.eventId].sort())
   })
 
   it('throws DbFailure when the database cannot answer, instead of showing nothing', async () => {

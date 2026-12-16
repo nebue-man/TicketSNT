@@ -32,7 +32,7 @@ export function EventFields({ values, onChange, placeholders = false }: {
 
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="field">
-          <label htmlFor="event-date" className="label">Date and time</label>
+          <label htmlFor="event-date" className="label">Date and time (Sri Lanka time)</label>
           <input id="event-date" required type="datetime-local" value={values.dateTime}
             onChange={e => onChange({ dateTime: e.target.value })}
             className="input tabular-nums" />
@@ -58,7 +58,7 @@ export function EventFields({ values, onChange, placeholders = false }: {
 
       <div className="field">
         <label htmlFor="event-cover" className="label">
-          Cover image URL <span className="text-faint font-normal">(optional)</span>
+          Flyer image URL <span className="text-faint font-normal">(optional)</span>
         </label>
         <input id="event-cover" type="url" value={values.coverUrl}
           onChange={e => onChange({ coverUrl: e.target.value })}
@@ -87,24 +87,5 @@ export function EventFields({ values, onChange, placeholders = false }: {
         </div>
       </div>
     </>
-  )
-}
-
-/** The publish switch: a labelled checkbox with role="switch". */
-export function PublishSwitch({ checked, onChange, label, hint }: {
-  checked: boolean
-  onChange: (checked: boolean) => void
-  label: string
-  hint?: string
-}) {
-  return (
-    <div>
-      <label className="inline-flex items-center gap-3 cursor-pointer min-h-11">
-        <input type="checkbox" role="switch" className="switch" checked={checked}
-          onChange={e => onChange(e.target.checked)} />
-        <span className="font-medium">{label}</span>
-      </label>
-      {hint && <p className="hint mt-1">{hint}</p>}
-    </div>
   )
 }

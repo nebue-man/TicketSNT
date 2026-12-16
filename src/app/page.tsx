@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { requireAuth, getSessionRole } from '@/lib/auth'
 import { getUpcomingEvents } from '@/lib/data/events'
 import type { Event } from '@/types/database'
+import { Flyer } from '@/components/Flyer'
 
 function EventCard({ event }: { event: Event }) {
   const date = new Date(event.date_time)
@@ -16,8 +17,11 @@ function EventCard({ event }: { event: Event }) {
 
   return (
     <li>
-      <Link href={`/reserve/${event.id}`} className="card card-link group flex items-center justify-between gap-6 p-6">
-        <div className="min-w-0">
+      <Link href={`/reserve/${event.id}`} className="card card-link group flex items-center gap-5 p-5">
+        <div className="w-16 aspect-[4/5] shrink-0 overflow-hidden rounded-lg">
+          <Flyer url={event.cover_image_url} eventName={event.name} />
+        </div>
+        <div className="min-w-0 flex-1">
           <p className="text-[13px] font-medium text-accent tabular-nums mb-2">{dateStr} · {timeStr}</p>
           <h2 className="h2 truncate">{event.name}</h2>
           <p className="meta">{event.venue}</p>

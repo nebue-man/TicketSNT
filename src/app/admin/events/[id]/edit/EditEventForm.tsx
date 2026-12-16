@@ -2,16 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { EventFields, PublishSwitch, type EventFieldValues } from '@/components/admin/EventFields'
+import { EventFields, type EventFieldValues } from '@/components/admin/EventFields'
 import type { Event } from '@/types/database'
-
-// datetime-local inputs expect 'YYYY-MM-DDTHH:MM' (no seconds/tz)
-function toDateTimeLocal(isoString: string): string {
-  const d = new Date(isoString)
-  if (isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
+import { eventTimeToInput } from '@/lib/utils/event-time'
 
 type Action = 'close' | 'archive' | 'restore' | 'delete'
 
@@ -27,14 +20,13 @@ export default function EditEventForm({ event }: { event: Event }) {
   const router = useRouter()
   const [values, setValues] = useState<EventFieldValues>({
     name: event.name,
-    dateTime: toDateTimeLocal(event.date_time),
+    dateTime: eventTimeToInput(event.date_time),
     venue: event.venue,
     description: event.description,
     coverUrl: event.cover_image_url ?? '',
     maxPer: event.max_per_reservation,
     pin: event.gate_pin,
   })
-  const [publish, setPublish] = useState(event.status === 'published')
   const [submitting, setSubmitting] = useState(false)
   const [busy, setBusy] = useState<Action | null>(null)
   const [error, setError] = useState('')
@@ -57,8 +49,6 @@ export default function EditEventForm({ event }: { event: Event }) {
           cover_image_url: values.coverUrl || null,
           max_per_reservation: values.maxPer,
           gate_pin: values.pin,
-          // Closed and archived events keep their status; sending the toggle would reset them to draft.
-          ...(isClosed ? {} : { status: publish ? 'published' : 'draft' }),
         }),
       })
       if (res.status === 401 || res.redirected) { setError('Admin access required. Please sign in with the admin password.'); return }
@@ -100,9 +90,6 @@ export default function EditEventForm({ event }: { event: Event }) {
     <div className="flex flex-col gap-6">
       <form onSubmit={handleSubmit} className="card p-6 sm:p-8 flex flex-col gap-6">
         <EventFields values={values} onChange={patch => setValues(v => ({ ...v, ...patch }))} />
-
-        {/* Closed and archived events keep their status */}
-        {!isClosed && <PublishSwitch checked={publish} onChange={setPublish} label="Published" />}
 
         {error && <p className="field-error mt-0" role="alert">{error}</p>}
 

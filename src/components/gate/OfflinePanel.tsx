@@ -1,26 +1,18 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { countTickets } from '@/lib/gate-offline/gate-list'
 import type { useGateOffline } from './useGateOffline'
-
-function timeOf(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-LK', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Colombo' })
-}
-
-function ageOf(iso: string, now: number): string {
-  const min = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000))
-  if (min < 1) return 'just now'
-  if (min < 60) return `${min} min old`
-  const h = Math.floor(min / 60)
-  return `${h} h ${min % 60} min old`
-}
+import { timeOf, ageOf } from './gate-time'
+import { GuestListView } from './GuestListView'
 
 /** Gate list download and the manual online/offline switch (ADR-0004). */
 export function OfflinePanel({ offline }: { offline: ReturnType<typeof useGateOffline> }) {
   const { state, phone, action, message } = offline
   const [now, setNow] = useState(() => Date.now())
   const [nameDraft, setNameDraft] = useState('')
+  const [guestListOpen, setGuestListOpen] = useState(false)
+  const closeGuestList = useCallback(() => setGuestListOpen(false), [])
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000)
@@ -106,6 +98,15 @@ export function OfflinePanel({ offline }: { offline: ReturnType<typeof useGateOf
           </div>
         </div>
       )}
+
+      <button
+        onClick={() => setGuestListOpen(true)}
+        disabled={busy || (isOffline && !state.list)}
+        className="btn btn-secondary btn-block h-12 mt-3"
+      >
+        Guest list · who&apos;s admitted
+      </button>
+      {guestListOpen && <GuestListView offline={offline} onClose={closeGuestList} />}
 
       {message && (
         <p className={`text-[14px] mt-3 ${message.tone === 'ok' ? 'text-accent' : 'text-warn'}`} role="status">

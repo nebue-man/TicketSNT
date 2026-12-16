@@ -246,6 +246,7 @@
   .badge[data-status="closed"] { color: var(--color-warn); }
   .badge[data-status="archived"] { color: var(--color-faint); }
   .badge[data-status="void"] { color: var(--color-danger-text); }
+  .badge[data-status="admitted"] { color: var(--color-accent); }
 
   .meter { width: 100%; height: 6px; border-radius: 999px; background: var(--color-surface-2); overflow: hidden; }
   .meter > span {

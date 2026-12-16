@@ -35,6 +35,18 @@ describe('POST /api/reserve', () => {
     expect(await reserve(3)).toEqual({ status: 409, body: { error: 'capacity_exceeded' } })
   })
 
+  it('takes a Reservation for a leftover draft, which sells like a Published event', async () => {
+    await t.db.exec(`UPDATE events SET status = 'draft'`)
+    expect((await reserve(1)).status).toBe(201)
+  })
+
+  it.each(['closed', 'archived'])('refuses a Reservation for a %s event', async status => {
+    await t.db.query('UPDATE events SET status = $1', [status])
+    expect((await reserve(1)).status).toBe(400)
+    const { rows } = await t.db.query('SELECT count(*)::int AS n FROM reservations')
+    expect(rows).toEqual([{ n: 0 }])
+  })
+
   it('answers 404 for an event that does not exist', async () => {
     expect((await reserve(1, 'foo')).status).toBe(404)
   })

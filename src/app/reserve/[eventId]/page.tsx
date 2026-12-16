@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getEventWithTicketTypes } from '@/lib/data/events'
 import { ReservationForm } from '@/components/reservation/ReservationForm'
 import { requireAuth } from '@/lib/auth'
+import { Flyer } from '@/components/Flyer'
 
 interface Props {
   params: Promise<{ eventId: string }>
@@ -47,16 +48,13 @@ export default async function ReservePage({ params }: Props) {
         {/* Event: flyer and details; sticks beside the form on wide screens */}
         <aside className="lg:sticky lg:top-[104px] self-start">
           <div className="card overflow-hidden mb-6 aspect-[4/5] max-h-[320px] lg:max-h-none w-full">
-            {event.cover_image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={event.cover_image_url} alt={`${event.name} flyer`} className="w-full h-full object-cover" />
-            ) : (
+            <Flyer url={event.cover_image_url} eventName={event.name} fallback={
               <div className="w-full h-full flex flex-col justify-end p-6 bg-surface">
                 <span className="mark mb-4" aria-hidden="true">S</span>
                 <p className="h2">{event.name}</p>
                 <p className="meta">{event.venue}</p>
               </div>
-            )}
+            } />
           </div>
           <h1 className="h1 mb-3">{event.name}</h1>
           <dl className="flex flex-col gap-1 meta">

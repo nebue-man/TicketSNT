@@ -41,8 +41,16 @@ A phone used by gate staff to **Scan** tickets for one event; plan one per 400 g
 _Avoid_: Scanner, device, gate device
 
 **Gate list**:
-The snapshot of an event's **Reservations** and **Admissions** that gate staff download to a **Gate phone** before **Doors**, used only in offline mode.
+The snapshot of an event's **Reservations** and **Admissions** that gate staff download to a **Gate phone** before **Doors**. It's used for scanning in offline mode and to show the **Guest list**.
 _Avoid_: Offline list, cache, ticket list
+
+**Guest list**:
+The gate screen showing which of an event's **Reservations** are admitted and which aren't yet, built from the **Gate list** plus the phone's own **Offline scans**. Online, it refreshes the Gate list first. It's view-only: it can't admit anyone.
+_Avoid_: Check-in list, attendance
+
+**Buyers list**:
+The admin's Reservations page for an event: every **Reservation**, tabbed into not yet admitted, admitted and voided, with counts and search. It refreshes itself every 10 seconds. A voided Reservation counts as voided even if it was admitted first. It misses **Offline scans** until the **Gate phone** switches back online.
+_Avoid_: Attendance list, check-in list
 
 **Offline scan**:
 A **Scan** decided on the **Gate phone** from its **Gate list**, made while staff have switched the phone to offline mode; it reaches the server only when staff switch the phone back online.
@@ -56,10 +64,28 @@ _Avoid_: Conflict, duplicate
 The number of guests admitted so far for an event, counting every ticket in each admitted **Reservation**. A **Gate phone** in offline mode shows only an approximate Door count: what its **Gate list** knew plus its own **Offline scans**, so it misses other Gate phones' **Offline scans**.
 _Avoid_: Attendance, check-in count
 
+### Events
+
+**Flyer**:
+An event's promotional artwork, the same image SNT posts on its website and social media, shown wherever staff or buyers pick or view the event. An event without one, or whose Flyer can't be loaded, shows the SNT mark in its place.
+_Avoid_: Cover image, poster, event photo, banner
+
 ### Event lifecycle
 
+**Published**:
+An event staff can see and take **Reservations** for. Every event is Published from the moment it's created; there is no unpublished stage.
+_Avoid_: Live, open, draft
+
+**Closed**:
+An event whose **Sales window** has ended for good: no new **Reservations**, while its existing Reservations and **Admissions** are kept. Saving an edit never changes an event's status, so it can't reopen a Closed event. An **Archived** event can't be Closed.
+_Avoid_: Ended, finished, cancelled
+
+**Archived**:
+An event hidden from the admin's events list and no longer on sale, with all its Reservations, **Scans** and **Door count** kept. Restoring it brings it back **Closed**, never **Published**.
+_Avoid_: Deleted, hidden
+
 **Sales window**:
-The period during which a **Reservation** can be made for an event; the system must be fully online throughout it.
+The period during which a **Reservation** can be made for an event: from the moment it's created until it's **Closed** or **Archived**. The system must be fully online throughout it.
 _Avoid_: Booking period, on-sale
 
 **Doors**:

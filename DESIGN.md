@@ -38,7 +38,7 @@ Hosted at `tickets.sntentertainments.com`.
 ### Events
 - **Multi-event platform.** SNT runs multiple events; one platform serves all.
 - Each event has: name, date/time, venue, short description, optional cover image.
-- Events are created as **drafts** and published when ready to accept reservations.
+- Events are **Published from creation**: staff can book them as soon as they have ticket tiers. There is no draft stage.
 - Admin can **close reservations early** at any time before the event.
 - Events are **auto-archived** after their date passes (still viewable with full logs).
 

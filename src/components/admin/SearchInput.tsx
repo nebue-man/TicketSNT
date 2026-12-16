@@ -12,10 +12,12 @@ export function SearchInput({ defaultValue }: { defaultValue?: string }) {
   useEffect(() => {
     if (isFirstRender.current) { isFirstRender.current = false; return }
     const timer = setTimeout(() => {
-      const url = value.trim()
-        ? `${pathname}?q=${encodeURIComponent(value.trim())}`
-        : pathname
-      router.push(url)
+      // Keep the other filters (the tab) in the URL.
+      const qs = new URLSearchParams(window.location.search)
+      if (value.trim()) qs.set('q', value.trim())
+      else qs.delete('q')
+      const s = qs.toString()
+      router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false })
     }, 300)
     return () => clearTimeout(timer)
   }, [value, pathname, router])
