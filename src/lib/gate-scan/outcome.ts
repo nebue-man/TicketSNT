@@ -29,10 +29,17 @@ export const NOT_ADMITTED_MESSAGES: Record<NotAdmittedReason, string> = {
   not_saved:        "Couldn't save on this phone — write the ID down and admit manually",
 }
 
+/** The buyer as the gate screen shows them. Phone and email come only from an online Scan (ADR-0004). */
+export interface Buyer {
+  buyerName: string
+  buyerPhone?: string
+  buyerEmail?: string
+}
+
 /** What the gate screen shows after a Scan (GLOSSARY.md: Scan outcome). */
 export type ScanOutcome =
-  | { kind: 'admitted'; reservationId: string; buyerName: string; items: ScanItem[]; offline: boolean }
-  | { kind: 'already_scanned'; reservationId: string; buyerName: string; items: ScanItem[]; admittedAt: string; offline: boolean }
+  | ({ kind: 'admitted'; reservationId: string; items: ScanItem[]; offline: boolean } & Buyer)
+  | ({ kind: 'already_scanned'; reservationId: string; items: ScanItem[]; admittedAt: string; offline: boolean } & Buyer)
   | { kind: 'not_admitted'; reservationId: string; reason: NotAdmittedReason; message: string }
   | { kind: 'not_checked'; reservationId: string }
 
@@ -60,6 +67,9 @@ export type ServerNotAdmittedReason = Extract<NotAdmittedReason, 'invalid_pin' |
 export interface WireReservation {
   id: string
   buyerName: string
+  /** Sent only by an online Scan, and only once migration 0015 has run. */
+  buyerPhone?: string
+  buyerEmail?: string
   items: ScanItem[]
 }
 
@@ -95,7 +105,14 @@ function parseReservation(v: unknown): WireReservation | null {
     if (!line) return null
     items.push(line)
   }
-  return { id: v.id, buyerName: v.buyerName, items }
+  const optional = (x: unknown) => x === undefined || typeof x === 'string'
+  if (!optional(v.buyerPhone) || !optional(v.buyerEmail)) return null
+  return {
+    id: v.id, buyerName: v.buyerName,
+    ...(typeof v.buyerPhone === 'string' && { buyerPhone: v.buyerPhone }),
+    ...(typeof v.buyerEmail === 'string' && { buyerEmail: v.buyerEmail }),
+    items,
+  }
 }
 
 /** Reads a scan answer. null if it isn't one, which the phone treats as Not checked: never guess at green. */

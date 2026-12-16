@@ -263,10 +263,13 @@ function OutcomeScreen({ outcome, doorCount, onScanNext, onRetry, onGoOffline, g
   let bg: string, fg: string, label: string, headline: string, sub: string
   let icon: 'tick' | 'repeat' | 'cross'
   let items: ScanItem[] = []
+  let phone: string | undefined, email: string | undefined
 
   if (outcome.kind === 'admitted' || outcome.kind === 'already_scanned') {
     items = outcome.items
     headline = outcome.buyerName
+    phone = outcome.buyerPhone || undefined
+    email = outcome.buyerEmail || undefined
     sub = outcome.reservationId
     if (outcome.kind === 'already_scanned') {
       const at = new Date(outcome.admittedAt).toLocaleTimeString('en-LK', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Colombo' })
@@ -295,6 +298,14 @@ function OutcomeScreen({ outcome, doorCount, onScanNext, onRetry, onGoOffline, g
         <OutcomeIcon kind={icon} />
         <p id="outcome-label" className="font-medium mt-6 mb-2 text-[20px]">{label}</p>
         <h2 id="outcome-headline" className="font-medium mb-2 text-[36px] leading-[1.1] tracking-[-0.025em] text-balance">{headline}</h2>
+        {(phone || email) && (
+          <div className="mb-3 text-[20px] leading-snug">
+            {phone && (
+              <p><a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="underline underline-offset-4" aria-label={`Call ${phone}`}>{phone}</a></p>
+            )}
+            {email && <p className="break-all">{email}</p>}
+          </div>
+        )}
         <p className="mono mb-8 text-[16px]" style={{ opacity: 0.7 }}>{sub}</p>
         {tableLines(items).map(line => (
           <p key={line} className="mb-4 px-4 py-3 rounded-md text-[24px] font-medium leading-tight"

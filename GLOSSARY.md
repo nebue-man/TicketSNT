@@ -33,7 +33,7 @@ Any **Scan** of a **Reservation** that already has an **Admission**; shown with 
 _Avoid_: Duplicate, double scan
 
 **Scan outcome**:
-What the gate screen shows after a **Scan**: Admitted, Already scanned (a **Re-scan**), Not admitted with a reason, or **Not checked**.
+What the gate screen shows after a **Scan**: Admitted, Already scanned (a **Re-scan**), Not admitted with a reason, or **Not checked**. Admitted and Already scanned name the buyer; an online **Scan** also shows the buyer's phone and email, so gate staff can reach them. An **Offline scan** shows the name only, since the **Gate list** holds no contact details.
 _Avoid_: QR result, scan result
 
 **Not checked**:
