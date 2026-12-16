@@ -1,41 +1,78 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
+import type { PGlite } from '@electric-sql/pglite'
+import { createDb, seedEvent, items } from '../../../supabase/tests/db'
+import { toGateList } from '@/lib/gate-offline/gate-list'
 
-// The real supabase-js client, with only the network faked: these calls must
-// work with the library exactly as production runs it.
-const net = vi.hoisted(() => ({ calls: [] as string[], body: undefined as unknown }))
-vi.mock('@/lib/supabase/admin', () => ({
-  createAdminClient: () => createClient('https://project.supabase.co', 'service-key', {
-    global: {
-      fetch: async (input: RequestInfo | URL) => {
-        net.calls.push(String(input))
-        return new Response(JSON.stringify(net.body), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      },
-    },
-  }),
-}))
+const t = vi.hoisted(() => ({ db: undefined as unknown as PGlite }))
+vi.mock('@/lib/data/db-adapter', async () => {
+  const { pgliteAdapter } = await import('../../../supabase/tests/db-adapter')
+  return { dbAdapter: pgliteAdapter(() => t.db) }
+})
 
 const { getGateList, uploadOfflineScans, getOfflineScanIssues } = await import('./gate-offline')
+const { decideScan } = await import('./gate')
 
-const EVENT = '4eba5dba-0000-4000-8000-000000000000'
+let ids: Awaited<ReturnType<typeof seedEvent>>
+const NOBODY = '00000000-0000-0000-0000-000000000000'
 
-describe('gate offline data calls', () => {
-  beforeEach(() => { net.calls = [] })
+beforeEach(async () => {
+  t.db = await createDb()
+  ids = await seedEvent(t.db, { gatePin: '1234' })
+  await t.db.query(
+    `SELECT create_reservation('RES-AAAAAA', $1, 'Amal', 'amal@example.com', '0771234567', '200012345678', $2::jsonb)`,
+    [ids.eventId, items([ids.generalId, 2])],
+  )
+})
 
-  it('downloads the Gate list through the database', async () => {
-    net.body = { code: 'ok', event_id: EVENT, doors_at: '2027-01-30T13:30:00+00:00', generated_at: '2026-12-12T08:00:00Z', reservations: [] }
-    expect(await getGateList(EVENT, 'PIN123')).toEqual({ ok: true, payload: net.body })
-    expect(net.calls).toEqual(['https://project.supabase.co/rest/v1/rpc/gate_get_list'])
+describe('getGateList', () => {
+  it('answers the Gate list, without buyer email, phone or NIC', async () => {
+    const r = await getGateList(ids.eventId, '1234')
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(toGateList(r.payload)?.reservations['RES-AAAAAA']).toMatchObject({ buyerName: 'Amal' })
+    expect(JSON.stringify(r.payload)).not.toMatch(/amal@example\.com|0771234567|200012345678/)
   })
 
-  it('uploads Offline scans through the database', async () => {
-    net.body = { code: 'ok', results: [{ reservation_id: 'RES-AAAAAA', result: 'recorded' }] }
-    expect(await uploadOfflineScans(EVENT, 'PIN123', 'Gate 1', [{ reservationId: 'RES-AAAAAA', scannedAt: '2026-12-12T08:00:00Z' }]))
-      .toEqual({ ok: true, results: [{ reservationId: 'RES-AAAAAA', result: 'recorded' }] })
+  it('refuses a wrong gate PIN and an event that does not exist', async () => {
+    expect(await getGateList(ids.eventId, '9999')).toEqual({ ok: false, error: 'invalid_pin' })
+    expect(await getGateList(NOBODY, '1234')).toEqual({ ok: false, error: 'not_found' })
+    expect(await getGateList('foo', '1234')).toEqual({ ok: false, error: 'not_found' })
   })
 
-  it('reads the Offline scan issues through the database', async () => {
-    net.body = []
-    expect(await getOfflineScanIssues(EVENT)).toEqual([])
+  it('answers unknown when the database cannot answer', async () => {
+    await t.db.exec('DROP FUNCTION gate_get_list CASCADE')
+    expect(await getGateList(ids.eventId, '1234')).toEqual({ ok: false, error: 'unknown' })
+  })
+})
+
+describe('uploadOfflineScans and the offline scan issues', () => {
+  const scan = { reservationId: 'RES-AAAAAA', scannedAt: new Date().toISOString() }
+
+  it('records an Offline scan', async () => {
+    expect(await uploadOfflineScans(ids.eventId, '1234', 'Gate 2', [scan])).toEqual({
+      ok: true, results: [{ reservationId: 'RES-AAAAAA', result: 'recorded' }],
+    })
+    expect(await getOfflineScanIssues(ids.eventId)).toEqual([])
+  })
+
+  it('flags a Double entry for a Reservation already admitted online', async () => {
+    await decideScan('RES-AAAAAA', ids.eventId, '1234')
+    expect(await uploadOfflineScans(ids.eventId, '1234', 'Gate 2', [scan])).toEqual({
+      ok: true, results: [{ reservationId: 'RES-AAAAAA', result: 'double_entry' }],
+    })
+    expect(await getOfflineScanIssues(ids.eventId)).toMatchObject([
+      { reservationId: 'RES-AAAAAA', buyerName: 'Amal', tickets: 2, issue: 'double_entry', gatePhone: 'Gate 2' },
+    ])
+  })
+
+  it('refuses a wrong gate PIN and an event that does not exist', async () => {
+    expect(await uploadOfflineScans(ids.eventId, '9999', 'Gate 2', [scan])).toEqual({ ok: false, error: 'invalid_pin' })
+    expect(await uploadOfflineScans('foo', '1234', 'Gate 2', [scan])).toEqual({ ok: false, error: 'not_found' })
+  })
+
+  it('answers unknown / null when the database cannot answer', async () => {
+    await t.db.exec('DROP FUNCTION gate_upload_offline_scans CASCADE; DROP FUNCTION admin_get_offline_scan_issues CASCADE')
+    expect(await uploadOfflineScans(ids.eventId, '1234', 'Gate 2', [scan])).toEqual({ ok: false, error: 'unknown' })
+    expect(await getOfflineScanIssues(ids.eventId)).toBeNull()
   })
 })

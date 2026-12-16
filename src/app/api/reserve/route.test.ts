@@ -1,47 +1,63 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import type { EventStatus } from '@/types/database'
+import type { PGlite } from '@electric-sql/pglite'
+import { createDb, seedEvent } from '../../../../supabase/tests/db'
 
-// The event the database returns, and the reservation writer behind the route.
-const t = vi.hoisted(() => ({ status: 'published' as EventStatus }))
-const createReservation = vi.fn(async () => ({ ok: true as const, reservationId: 'RES-AAAAAA' }))
-vi.mock('@/lib/supabase/admin', () => ({
-  createAdminClient: () => ({
-    rpc: async () => ({ data: [{ id: 'ev1', status: t.status, max_per_reservation: 6 }], error: null }),
-  }),
-}))
-vi.mock('@/lib/data/reservations', () => ({ createReservation: () => createReservation() }))
+const t = vi.hoisted(() => ({ db: undefined as unknown as PGlite }))
+vi.mock('@/lib/data/db-adapter', async () => {
+  const { pgliteAdapter } = await import('../../../../supabase/tests/db-adapter')
+  return { dbAdapter: pgliteAdapter(() => t.db) }
+})
 
 const { POST } = await import('./route')
 
-const BOOKING = {
-  buyer_name: 'Alice Perera', buyer_email: 'alice@example.com', buyer_phone: '0771234567',
-  buyer_nic: '200012345678', items: [{ ticket_type_id: 'tt1', quantity: 2 }], consent: true,
+let ids: Awaited<ReturnType<typeof seedEvent>>
+beforeEach(async () => {
+  t.db = await createDb()
+  ids = await seedEvent(t.db, { capacity: 2 })
+})
+
+async function reserve(quantity: number, eventId = ids.eventId) {
+  const body = {
+    buyer_name: 'Amal Perera', buyer_email: 'amal@example.com', buyer_phone: '0771234567', buyer_nic: '200012345678',
+    items: [{ ticket_type_id: ids.generalId, quantity }], consent: true,
+  }
+  const res = await POST(new NextRequest(`https://tickets.test/api/reserve?eventId=${eventId}`, { method: 'POST', body: JSON.stringify(body) }))
+  return { status: res.status, body: await res.json() }
 }
 
-async function reserve(status: EventStatus) {
-  t.status = status
-  const res = await POST(new NextRequest('https://tickets.test/api/reserve?eventId=ev1', {
-    method: 'POST',
-    body: JSON.stringify(BOOKING),
-  }))
-  return res.status
-}
+describe('POST /api/reserve', () => {
+  it('creates a Reservation', async () => {
+    expect(await reserve(1)).toMatchObject({ status: 201, body: { reservationId: expect.stringMatching(/^RES-/) } })
+  })
 
-describe('POST /api/reserve — Sales window', () => {
-  beforeEach(() => { createReservation.mockClear() })
-
-  it('takes a Reservation for a Published event', async () => {
-    expect(await reserve('published')).toBe(201)
-    expect(createReservation).toHaveBeenCalledOnce()
+  it('answers 409 capacity_exceeded when the tickets are gone', async () => {
+    expect(await reserve(3)).toEqual({ status: 409, body: { error: 'capacity_exceeded' } })
   })
 
   it('takes a Reservation for a leftover draft, which sells like a Published event', async () => {
-    expect(await reserve('draft')).toBe(201)
+    await t.db.exec(`UPDATE events SET status = 'draft'`)
+    expect((await reserve(1)).status).toBe(201)
   })
 
-  it.each(['closed', 'archived'] as const)('refuses a Reservation for a %s event', async status => {
-    expect(await reserve(status)).toBe(400)
-    expect(createReservation).not.toHaveBeenCalled()
+  it.each(['closed', 'archived'])('refuses a Reservation for a %s event', async status => {
+    await t.db.query('UPDATE events SET status = $1', [status])
+    expect((await reserve(1)).status).toBe(400)
+    const { rows } = await t.db.query('SELECT count(*)::int AS n FROM reservations')
+    expect(rows).toEqual([{ n: 0 }])
+  })
+
+  it('answers 404 for an event that does not exist', async () => {
+    expect((await reserve(1, 'foo')).status).toBe(404)
+  })
+
+  it('answers 503 when the database cannot load the event', async () => {
+    await t.db.exec('REVOKE EXECUTE ON FUNCTION admin_get_event(uuid) FROM PUBLIC, anon, authenticated, service_role')
+    expect(await reserve(1)).toEqual({ status: 503, body: { error: 'Something went wrong. Please try again in a moment.' } })
+  })
+
+  it('answers 503 when the database cannot save the Reservation', async () => {
+    await t.db.exec('DROP FUNCTION create_reservation CASCADE')
+    expect(await reserve(1)).toEqual({ status: 503, body: { error: 'Something went wrong. Please try again in a moment.' } })
   })
 })
