@@ -3,11 +3,9 @@
 // network — so it runs the same on the phone and in tests.
 
 import type { GateDoorCount, NotAdmittedReason } from '@/lib/gate-scan/outcome'
+import { guestsIn, readTicketLine, type TicketLine } from '@/lib/tables'
 
-export interface GateListItem {
-  ticket_type_name: string
-  quantity: number
-}
+export type GateListItem = TicketLine
 
 export interface GateListEntry {
   buyerName: string
@@ -69,7 +67,7 @@ export function isGateListExpired(list: GateList, now: Date = new Date()): boole
 export function countTickets(list: GateList): number {
   let n = 0
   for (const entry of Object.values(list.reservations)) {
-    if (!entry.void) for (const item of entry.items) n += item.quantity
+    if (!entry.void) for (const item of entry.items) n += guestsIn(item)
   }
   return n
 }
@@ -87,7 +85,7 @@ export function offlineDoorCount(
   let ticketsAdmitted = 0
   for (const [id, entry] of Object.entries(list.reservations)) {
     if (!entry.admittedAt && !ownScans.has(id)) continue
-    for (const item of entry.items) ticketsAdmitted += item.quantity
+    for (const item of entry.items) ticketsAdmitted += guestsIn(item)
   }
   return { ticketsAdmitted, ticketsSold: countTickets(list) }
 }
@@ -104,10 +102,7 @@ export function toGateList(raw: unknown): GateList | null {
     reservations[row.id] = {
       buyerName: String(row.buyer_name ?? ''),
       items: Array.isArray(row.items)
-        ? (row.items as Record<string, unknown>[]).map(i => ({
-            ticket_type_name: String(i.ticket_type_name ?? ''),
-            quantity: Number(i.quantity) || 0,
-          }))
+        ? (row.items as unknown[]).map(i => readTicketLine(i)).filter((i): i is TicketLine => i !== null)
         : [],
       void: row.void === true,
       admittedAt: typeof row.admitted_at === 'string' ? row.admitted_at : null,

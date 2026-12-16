@@ -9,7 +9,7 @@ import { EventFields, type EventFieldValues } from '@/components/admin/EventFiel
 export default function NewEventPage() {
   const router = useRouter()
   const [values, setValues] = useState<EventFieldValues>(() => ({
-    name: '', dateTime: '', venue: '', description: '', coverUrl: '', maxPer: 6, pin: generatePin(),
+    name: '', dateTime: '', venue: '', description: '', coverUrl: '', maxPer: 8, pin: generatePin(),
   }))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')

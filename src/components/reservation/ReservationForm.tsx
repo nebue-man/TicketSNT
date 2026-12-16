@@ -4,6 +4,7 @@ import { useState } from 'react'
 import QRCode from 'react-qr-code'
 import type { Event, TicketType } from '@/types/database'
 import { TicketTypeRow } from './TicketTypeRow'
+import { readTicketLine, tableLines, type TicketLine } from '@/lib/tables'
 
 interface Props {
   event: Event
@@ -88,9 +89,11 @@ async function downloadTicketCard(params: {
   venue: string
   dateStr: string
   items: SubmittedItem[]
+  tables: string[] // e.g. "Table A1 · up to 8 guests" (ADR-0007)
 }) {
-  const { reservationId, eventName, venue, dateStr, items } = params
-  const W = 600, H = 820
+  const { reservationId, eventName, venue, dateStr, items, tables } = params
+  const tablesH = tables.length * 28
+  const W = 600, H = 820 + tablesH
 
   const canvas = document.createElement('canvas')
   canvas.width = W
@@ -166,18 +169,23 @@ async function downloadTicketCard(params: {
   const summaryParts = items.map(i => `${i.quantity} × ${i.name}`)
   ctx.fillText(summaryParts.join('  ·  '), W / 2, 696, 520)
 
+  // Tables
+  ctx.fillStyle = '#ffffff'
+  ctx.font = `500 17px ${sans}`
+  tables.forEach((line, i) => ctx.fillText(line, W / 2, 728 + i * 28, 520))
+
   // Divider
   ctx.strokeStyle = 'rgba(255,255,255,0.12)'
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.moveTo(40, 724)
-  ctx.lineTo(W - 40, 724)
+  ctx.moveTo(40, 724 + tablesH)
+  ctx.lineTo(W - 40, 724 + tablesH)
   ctx.stroke()
 
   // Instruction
   ctx.fillStyle = '#b9ff4b'
   ctx.font = `500 15px ${sans}`
-  ctx.fillText('Show this at the gate', W / 2, 762)
+  ctx.fillText('Show this at the gate', W / 2, 762 + tablesH)
 
   ctx.textAlign = 'left'
 
@@ -206,6 +214,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
   const [serverError, setServerError] = useState('')
   const [reservationId, setReservationId] = useState('')
   const [submittedItems, setSubmittedItems] = useState<SubmittedItem[]>([])
+  const [tables, setTables] = useState<string[]>([])
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [saleType, setSaleType] = useState<SaleType>('reservation')
   const [paperTime, setPaperTime] = useState('')
@@ -280,6 +289,12 @@ export function ReservationForm({ event, ticketTypes }: Props) {
         return { name: tt?.name ?? 'Ticket', quantity: item.quantity }
       })
 
+      // The Tables given (ADR-0007). items is null if they couldn't be read back; the Reservation is saved anyway.
+      const given: TicketLine[] | null = Array.isArray(json.items)
+        ? (json.items as unknown[]).map(readTicketLine).filter((i): i is TicketLine => i !== null)
+        : null
+      const boughtTable = items.some(i => ticketTypes.find(t => t.id === i.ticket_type_id)?.guests_per_table)
+      setTables(given ? tableLines(given) : boughtTable ? ['Table given: see the Buyers list'] : [])
       setReservationId(json.reservationId)
       setSubmittedItems(submitted)
       setSubmittedSaleType(saleType)
@@ -301,6 +316,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
     setServerError('')
     setReservationId('')
     setSubmittedItems([])
+    setTables([])
     setFieldErrors({})
     // saleType and the last paper time are kept: the box office usually enters
     // several Door sales in a row, and paper slips come in time order.
@@ -342,6 +358,11 @@ export function ReservationForm({ event, ticketTypes }: Props) {
                 <li key={item.name} className="tabular-nums">{item.quantity} × {item.name}</li>
               ))}
             </ul>
+            {tables.length > 0 && (
+              <ul className="mt-3 flex flex-col gap-1" aria-label="Tables">
+                {tables.map(line => <li key={line} className="h3 text-accent">{line}</li>)}
+              </ul>
+            )}
           </div>
         </div>
 
@@ -353,6 +374,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
               venue: event.venue,
               dateStr,
               items: submittedItems,
+              tables,
             }).catch(err => console.error('Ticket download failed', err))}
             className="btn btn-primary"
           >

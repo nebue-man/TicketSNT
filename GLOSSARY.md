@@ -10,6 +10,10 @@ Ticket reservations for SNT Entertainment events, and checking those tickets at 
 One buyer's booking of one or more tickets for one event, identified by a Reservation ID (`RES-XXXXXX`) that its QR encodes. The whole group is expected to arrive together.
 _Avoid_: Booking, order, ticket (when meaning the whole group)
 
+**Table**:
+The venue table sold as one ticket of certain Tiers (such as VIP): one such ticket is one whole Table for the buyer's party, priced per Table, admitting up to that Tier's Guests per Table (e.g. 8). It counts as one ticket toward the event's max tickets per **Reservation**. Each Table is named by a short label of letters and digits (e.g. A1), unique within its event so no two Tiers share a Table, and given automatically when the ticket is reserved: the first free one in the order the admin listed that Tier's Tables. Strangers never share a Table, and the rest of a **Reservation** (e.g. its General tickets, which are standing) doesn't sit at it. A voided Reservation frees its Tables. Shown on the ticket card, the **Buyers list**, the **Guest list** and the **Scan outcome**, as "Table A1".
+_Avoid_: Seat, booth, section, table number (as the term; it's the label)
+
 ### Gate
 
 **Scan**:
@@ -61,7 +65,7 @@ An **Offline scan** that admitted a **Reservation** which another **Gate phone**
 _Avoid_: Conflict, duplicate
 
 **Door count**:
-The number of guests admitted so far for an event, counting every ticket in each admitted **Reservation**. A **Gate phone** in offline mode shows only an approximate Door count: what its **Gate list** knew plus its own **Offline scans**, so it misses other Gate phones' **Offline scans**.
+The number of guests admitted so far for an event, counting every ticket in each admitted **Reservation**, and each **Table** as its Guests per Table. A **Gate phone** in offline mode shows only an approximate Door count: what its **Gate list** knew plus its own **Offline scans**, so it misses other Gate phones' **Offline scans**.
 _Avoid_: Attendance, check-in count
 
 ### Events

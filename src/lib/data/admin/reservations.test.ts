@@ -41,8 +41,8 @@ describe('getReservationsForEvent', () => {
   it('lists the tickets of each Reservation', async () => {
     const rows = await getReservationsForEvent(ids.eventId)
     expect(rows.map(r => r.items)).toEqual([
-      [{ ticket_type_name: 'VIP', quantity: 1 }],
-      [{ ticket_type_name: 'General', quantity: 2 }],
+      [{ ticket_type_name: 'VIP', quantity: 1, tables: [], guests_per_table: null }],
+      [{ ticket_type_name: 'General', quantity: 2, tables: [], guests_per_table: null }],
     ])
   })
 

@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const cover_image_url = typeof body.cover_image_url === 'string' && body.cover_image_url.trim()
     ? body.cover_image_url.trim() : null
   const max_per_reservation = typeof body.max_per_reservation === 'number' && body.max_per_reservation >= 1
-    ? body.max_per_reservation : 6
+    ? body.max_per_reservation : 8
   const gate_pin = typeof body.gate_pin === 'string' ? body.gate_pin.trim().toUpperCase() : ''
   // Every event is Published from creation (see GLOSSARY.md); there is no draft stage.
   const status = 'published' as const

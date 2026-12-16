@@ -33,6 +33,14 @@ describe('createReservation', () => {
     expect(rows).toEqual([{ source: 'box_office', confirmed: true }])
   })
 
+  it('answers the Tables a Reservation and a Door sale were given, for the ticket card', async () => {
+    await t.db.query(`SELECT admin_set_tier_tables($1, '["A1", "A2"]'::jsonb, 8)`, [ids.vipId])
+    const r = await createReservation(ids.eventId, { ...buyer, items: [{ ticket_type_id: ids.vipId, quantity: 1 }] })
+    expect(r).toMatchObject({ ok: true, items: [{ ticket_type_name: 'VIP', quantity: 1, tables: ['A1'], guests_per_table: 8 }] })
+    const door = await createReservation(ids.eventId, { ...buyer, items: [{ ticket_type_id: ids.vipId, quantity: 1 }] }, { admittedAt: null })
+    expect(door).toMatchObject({ ok: true, items: [{ tables: ['A2'] }] })
+  })
+
   it('refuses more tickets than are left', async () => {
     const r = await createReservation(ids.eventId, { ...buyer, items: [{ ticket_type_id: ids.generalId, quantity: 3 }] })
     expect(r).toEqual({ ok: false, error: 'capacity_exceeded' })

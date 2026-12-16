@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react'
 import { createGateScan, fetchScan } from '@/lib/gate-scan/phone'
 import type { GateScanResult, ScanItem, ScanOutcome, ShownDoorCount } from '@/lib/gate-scan/outcome'
+import { tableLines } from '@/lib/tables'
 import { createQrDecoder } from './qr-decoder'
 import { unlockAudio, cueRead, cueAdmitted, cueProblem } from './gate-feedback'
 import { useGateOffline } from './useGateOffline'
@@ -295,6 +296,12 @@ function OutcomeScreen({ outcome, doorCount, onScanNext, onRetry, onGoOffline, g
         <p id="outcome-label" className="font-medium mt-6 mb-2 text-[20px]">{label}</p>
         <h2 id="outcome-headline" className="font-medium mb-2 text-[36px] leading-[1.1] tracking-[-0.025em] text-balance">{headline}</h2>
         <p className="mono mb-8 text-[16px]" style={{ opacity: 0.7 }}>{sub}</p>
+        {tableLines(items).map(line => (
+          <p key={line} className="mb-4 px-4 py-3 rounded-md text-[24px] font-medium leading-tight"
+            style={{ boxShadow: `inset 0 0 0 2px ${fg}` }}>
+            {line}
+          </p>
+        ))}
         {items.map((item, i) => (
           <div key={i} className="flex justify-between py-3 text-[22px]" style={{ borderBottom: `1px solid color-mix(in srgb, ${fg} 18%, transparent)` }}>
             <span>{item.ticket_type_name}</span>

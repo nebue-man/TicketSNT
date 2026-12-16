@@ -64,6 +64,15 @@ describe('toGateList', () => {
     })
   })
 
+  it("keeps each Tier's Tables and Guests per Table, so offline Scans show them", () => {
+    const vip = { ticket_type_name: 'VIP', quantity: 2, tables: ['A1', 'A4'], guests_per_table: 8 }
+    const mapped = toGateList({
+      code: 'ok', event_id: 'ev1', doors_at: 'd', generated_at: 'g',
+      reservations: [{ id: 'RES-AAAAAA', buyer_name: 'Amal', void: false, admitted_at: null, items: [vip] }],
+    })
+    expect(mapped?.reservations['RES-AAAAAA'].items).toEqual([vip])
+  })
+
   it('rejects an error payload', () => {
     expect(toGateList({ code: 'invalid_pin' })).toBeNull()
     expect(toGateList(null)).toBeNull()
@@ -79,6 +88,16 @@ describe('offlineDoorCount', () => {
   it("adds every ticket in this phone's own Offline scans", () => {
     const scans = [{ reservationId: 'RES-AAAAAA', scannedAt: '2026-12-01T13:40:00Z' }]
     expect(offlineDoorCount(list, scans)).toEqual({ ticketsAdmitted: 3, ticketsSold: 3 })
+  })
+
+  it('counts an admitted Table as its Guests per Table', () => {
+    const withTable: GateList = { ...list, reservations: {
+      'RES-DDDDDD': { buyerName: 'Dev', void: false, admittedAt: '2026-12-01T12:50:00Z',
+        items: [{ ticket_type_name: 'General', quantity: 1 }, { ticket_type_name: 'VIP', quantity: 2, tables: ['A1', 'A2'], guests_per_table: 8 }] },
+      'RES-EEEEEE': { buyerName: 'Eli', void: false, admittedAt: null,
+        items: [{ ticket_type_name: 'VIP', quantity: 1, tables: ['A3'], guests_per_table: 8 }] },
+    } }
+    expect(offlineDoorCount(withTable, [])).toEqual({ ticketsAdmitted: 17, ticketsSold: 25 })
   })
 
   it('does not count a Reservation twice when it was admitted before download and scanned again', () => {

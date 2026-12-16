@@ -52,6 +52,12 @@ export function ReservationRow({ reservation: r }: Props) {
               <span key={item.ticket_type_name}
                 className="inline-flex items-center h-7 px-3 rounded-full bg-surface-2 text-[13px] font-medium tabular-nums">
                 {item.quantity} × {item.ticket_type_name}
+                {item.tables && item.tables.length > 0 && (
+                  <span className={`mono ml-1.5 ${isVoid ? 'line-through' : 'text-accent'}`}
+                    title={isVoid ? 'Freed when this reservation was voided' : undefined}>
+                    {item.tables.join(', ')}
+                  </span>
+                )}
               </span>
             ))}
             <span className="text-[13px] text-faint ml-1">{created}</span>
