@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react'
+import { useState, useEffect, useRef, useCallback, useSyncExternalStore, type ReactNode } from 'react'
 import { createGateScan, fetchScan } from '@/lib/gate-scan/phone'
 import type { GateScanResult, ScanItem, ScanOutcome, ShownDoorCount } from '@/lib/gate-scan/outcome'
 import { tableLines } from '@/lib/tables'
@@ -260,69 +260,102 @@ function OutcomeScreen({ outcome, doorCount, onScanNext, onRetry, onGoOffline, g
   onGoOffline?: () => void
   goingOffline?: boolean
 }) {
-  let bg: string, fg: string, label: string, headline: string, sub: string
+  // The status colour marks only the top bar, the icon, the label and the main button.
+  // The screen itself stays dark, so the buyer's details are what stands out.
+  let tone: string, toneText: string, toneInk: string, label: string, sub: string
+  let headline: string | null = null
   let icon: 'tick' | 'repeat' | 'cross'
-  let items: ScanItem[] = []
-  let phone: string | undefined, email: string | undefined
+  let buyer: { name: string; phone?: string; email?: string; items: ScanItem[] } | null = null
 
   if (outcome.kind === 'admitted' || outcome.kind === 'already_scanned') {
-    items = outcome.items
-    headline = outcome.buyerName
-    phone = outcome.buyerPhone || undefined
-    email = outcome.buyerEmail || undefined
+    buyer = {
+      name: outcome.buyerName,
+      phone: outcome.buyerPhone || undefined,
+      email: outcome.buyerEmail || undefined,
+      items: outcome.items,
+    }
     sub = outcome.reservationId
     if (outcome.kind === 'already_scanned') {
       const at = new Date(outcome.admittedAt).toLocaleTimeString('en-LK', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Colombo' })
-      bg = 'var(--color-warn)'; fg = '#0f0f0f'; label = `Already scanned · ${at}`; icon = 'repeat'
+      tone = toneText = 'var(--color-warn)'; toneInk = '#0f0f0f'; label = `Already scanned · ${at}`; icon = 'repeat'
     } else {
-      bg = 'var(--color-ok)'; fg = '#0f0f0f'; label = 'Admitted'; icon = 'tick'
+      tone = toneText = 'var(--color-ok)'; toneInk = '#0f0f0f'; label = 'Admitted'; icon = 'tick'
     }
     if (outcome.offline) label += ' · offline'
   } else if (outcome.kind === 'not_admitted') {
-    bg = 'var(--color-danger)'; fg = '#ffffff'; label = 'Not admitted'; icon = 'cross'
+    tone = 'var(--color-danger)'; toneText = 'var(--color-danger-text)'; toneInk = '#ffffff'; label = 'Not admitted'; icon = 'cross'
     headline = outcome.message; sub = outcome.reservationId
   } else {
-    bg = 'var(--color-danger)'; fg = '#ffffff'; label = 'Not checked'; icon = 'cross'
+    tone = 'var(--color-danger)'; toneText = 'var(--color-danger-text)'; toneInk = '#ffffff'; label = 'Not checked'; icon = 'cross'
     headline = 'No connection. The ticket was not checked.'; sub = outcome.reservationId
   }
 
   const retryId = outcome.kind === 'not_checked' ? outcome.reservationId : null
-  // Buttons on the coloured ground: filled in the ink colour, or outlined in it.
-  const filled = { background: fg, color: bg }
-  const outlined = { background: 'transparent', color: fg, boxShadow: `inset 0 0 0 2px ${fg}` }
+  const ink = 'var(--color-ink)'
+  const filled = { background: tone, color: toneInk }
+  const outlined = { background: 'transparent', color: ink, boxShadow: 'inset 0 0 0 2px var(--color-line-strong)' }
+  const tables = buyer ? tableLines(buyer.items) : []
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col px-6 pt-10 pb-[max(24px,env(safe-area-inset-bottom))] animate-fade-in"
-      style={{ background: bg, color: fg }} role="alertdialog" aria-labelledby="outcome-label" aria-describedby="outcome-headline">
+    <div className="fixed inset-0 z-50 flex flex-col px-6 pt-8 pb-[max(24px,env(safe-area-inset-bottom))] animate-fade-in"
+      style={{ background: `color-mix(in srgb, ${tone} 7%, var(--color-bg))`, color: ink }}
+      role="alertdialog" aria-labelledby="outcome-label" aria-describedby="outcome-headline">
+      <div className="absolute inset-x-0 top-0 h-2" style={{ background: tone }} aria-hidden="true" />
       <div className="flex-1 overflow-y-auto max-w-[480px] w-full mx-auto">
-        <OutcomeIcon kind={icon} />
-        <p id="outcome-label" className="font-medium mt-6 mb-2 text-[20px]">{label}</p>
-        <h2 id="outcome-headline" className="font-medium mb-2 text-[36px] leading-[1.1] tracking-[-0.025em] text-balance">{headline}</h2>
-        {(phone || email) && (
-          <div className="mb-3 text-[20px] leading-snug">
-            {phone && (
-              <p><a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="underline underline-offset-4" aria-label={`Call ${phone}`}>{phone}</a></p>
+        <div className="flex items-center gap-3 mb-5" style={{ color: toneText }}>
+          <OutcomeIcon kind={icon} />
+          <p id="outcome-label" className="font-medium text-[22px] leading-tight">{label}</p>
+        </div>
+
+        {buyer ? (
+          <dl id="outcome-headline" className="rounded-lg border border-line bg-surface divide-y divide-line">
+            <Detail label="Name">
+              <span className="text-[30px] font-medium leading-[1.1] tracking-[-0.02em] text-balance">{buyer.name}</span>
+            </Detail>
+            {buyer.phone && (
+              <Detail label="Phone">
+                <a href={`tel:${buyer.phone.replace(/[^\d+]/g, '')}`} aria-label={`Call ${buyer.phone}`}
+                  className="text-[24px] font-medium tabular-nums underline underline-offset-4 decoration-line-strong">
+                  {buyer.phone}
+                </a>
+              </Detail>
             )}
-            {email && <p className="break-all">{email}</p>}
-          </div>
+            {buyer.email && (
+              <Detail label="Email">
+                <span className="text-[18px] break-all">{buyer.email}</span>
+              </Detail>
+            )}
+            {buyer.items.length > 0 && (
+              <Detail label={buyer.items.length > 1 ? 'Ticket tiers' : 'Ticket tier'}>
+                {buyer.items.map((item, i) => (
+                  <span key={i} className="flex justify-between gap-4 text-[22px] font-medium">
+                    <span>{item.ticket_type_name}</span>
+                    <span className="tabular-nums">× {item.quantity}</span>
+                  </span>
+                ))}
+              </Detail>
+            )}
+            {tables.length > 0 && (
+              <Detail label="Table">
+                {tables.map(line => (
+                  <span key={line} className="block text-[24px] font-medium leading-tight">{line}</span>
+                ))}
+              </Detail>
+            )}
+            <Detail label="Reservation">
+              <span className="mono text-[16px] text-muted">{sub}</span>
+            </Detail>
+          </dl>
+        ) : (
+          <>
+            <h2 id="outcome-headline" className="font-medium mb-2 text-[28px] leading-[1.15] tracking-[-0.02em] text-balance">{headline}</h2>
+            <p className="mono text-[16px] text-muted">{sub}</p>
+          </>
         )}
-        <p className="mono mb-8 text-[16px]" style={{ opacity: 0.7 }}>{sub}</p>
-        {tableLines(items).map(line => (
-          <p key={line} className="mb-4 px-4 py-3 rounded-md text-[24px] font-medium leading-tight"
-            style={{ boxShadow: `inset 0 0 0 2px ${fg}` }}>
-            {line}
-          </p>
-        ))}
-        {items.map((item, i) => (
-          <div key={i} className="flex justify-between py-3 text-[22px]" style={{ borderBottom: `1px solid color-mix(in srgb, ${fg} 18%, transparent)` }}>
-            <span>{item.ticket_type_name}</span>
-            <span className="font-medium tabular-nums">× {item.quantity}</span>
-          </div>
-        ))}
       </div>
 
       <div className="max-w-[480px] w-full mx-auto flex flex-col gap-3 pt-6">
-        <DoorCountSection doorCount={doorCount} fg={fg} />
+        <DoorCountSection doorCount={doorCount} fg={ink} />
         {retryId && (
           <button onClick={() => onRetry(retryId)} className="btn btn-lg btn-block" style={filled}>
             Retry
@@ -338,6 +371,16 @@ function OutcomeScreen({ outcome, doorCount, onScanNext, onRetry, onGoOffline, g
           Scan next
         </button>
       </div>
+    </div>
+  )
+}
+
+/** One labelled line of the buyer's details: a small grey label over a large white value. */
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="px-4 py-3">
+      <dt className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted mb-1">{label}</dt>
+      <dd className="flex flex-col gap-1">{children}</dd>
     </div>
   )
 }
@@ -379,7 +422,7 @@ function DoorCountSection({ doorCount, fg }: { doorCount: ShownDoorCount; fg: st
 
 function OutcomeIcon({ kind }: { kind: 'tick' | 'repeat' | 'cross' }) {
   return (
-    <svg className="animate-scale-in" width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+    <svg className="animate-scale-in shrink-0" width="44" height="44" viewBox="0 0 72 72" fill="none" aria-hidden="true">
       <circle cx="36" cy="36" r="34" stroke="currentColor" strokeWidth="3" />
       {kind === 'tick' && <path d="m22 37 9 9 19-20" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
       {kind === 'cross' && <path d="m25 25 22 22m0-22L25 47" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />}
