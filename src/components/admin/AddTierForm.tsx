@@ -29,7 +29,7 @@ export function AddTierForm({ eventId, existingSortOrder }: Props) {
     const res = await fetch(`/api/admin/events/${eventId}/tiers`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, price, capacity, sort_order: existingSortOrder, ...(t.body.tables ? t.body : {}) }),
+      body: JSON.stringify({ name, price, capacity, sort_order: existingSortOrder, ...(t.body.guestsPerTable ? t.body : {}) }),
     })
     const json = await res.json() as { error?: string }
     if (!res.ok) { setError(json.error ?? 'Failed'); setSubmitting(false); return }
@@ -54,12 +54,10 @@ export function AddTierForm({ eventId, existingSortOrder }: Props) {
           <label htmlFor="tier-price" className="label">{tables.withTables ? 'Price per table (LKR)' : 'Price (LKR)'}</label>
           <NumberInput id="tier-price" min={0} value={price} onChange={setPrice} className="input tabular-nums" />
         </div>
-        {!tables.withTables && (
-          <div className="field">
-            <label htmlFor="tier-capacity" className="label">Capacity</label>
-            <NumberInput id="tier-capacity" min={1} value={capacity} onChange={setCapacity} className="input tabular-nums" />
-          </div>
-        )}
+        <div className="field">
+          <label htmlFor="tier-capacity" className="label">{tables.withTables ? 'Tables to sell' : 'Capacity'}</label>
+          <NumberInput id="tier-capacity" min={1} value={capacity} onChange={setCapacity} className="input tabular-nums" />
+        </div>
       </div>
       <TableFields idPrefix="tier" values={tables} onChange={patch => setTables(v => ({ ...v, ...patch }))} />
       {error && <p className="field-error mt-0" role="alert">{error}</p>}

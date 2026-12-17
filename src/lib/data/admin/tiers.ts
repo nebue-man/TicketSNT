@@ -59,49 +59,23 @@ export async function deleteTier(id: string): Promise<DbWrite<'not_found' | 'has
   return { ok: false, reason: 'failed' }
 }
 
-/** One Table of the event as the admin sees it (ADR-0007). reservationId null = free. */
-export interface AdminTable {
-  ticketTypeId: string
-  label: string
-  reservationId: string | null
-}
-
-/** Every Table of the event, by Tier then list order. Throws DbFailure if the database can't answer. */
-export async function getTablesForEvent(eventId: string): Promise<AdminTable[]> {
-  if (!isUuid(eventId)) return []
-  const r = await callDb<{ ticket_type_id: string; label: string; reservation_id: string | null }[]>(
-    'admin_get_tier_tables', { p_event_id: eventId })
-  if (r.kind !== 'ok') throw new DbFailure('admin_get_tier_tables')
-  return (r.data ?? []).map(t => ({ ticketTypeId: t.ticket_type_id, label: t.label, reservationId: t.reservation_id }))
-}
-
-/** Why a Tier's Tables couldn't be set; `label` names the Table concerned. */
-export type SetTablesRefusal =
-  | { reason: 'not_found' | 'invalid_guests' | 'has_bookings' }
-  | { reason: 'invalid' | 'duplicate' | 'other_tier' | 'taken'; label: string }
-
-const LABELLED = ['invalid', 'duplicate', 'other_tier', 'taken'] as const
+/** Why a Tier couldn't be switched to or from coming with a table (ADR-0008). */
+export type SetGuestsRefusal = { reason: 'not_found' | 'invalid_guests' | 'has_bookings' }
 
 /**
- * Sets a Tier's Tables, in the order they're given out, and its Guests per
- * Table; its capacity becomes the number of Tables. `labels` null turns Tables off.
+ * Makes a Tier come with a table, admitting up to `guestsPerTable` per ticket, or
+ * (null) a standing Tier. Its capacity isn't touched. Switching on or off is
+ * refused once any Reservation includes the Tier.
  */
-export async function setTierTables(
+export async function setTierGuests(
   tierId: string,
-  labels: string[] | null,
   guestsPerTable: number | null,
-): Promise<{ ok: true } | ({ ok: false } & SetTablesRefusal) | { ok: false; reason: 'failed' }> {
+): Promise<{ ok: true } | ({ ok: false } & SetGuestsRefusal) | { ok: false; reason: 'failed' }> {
   if (!isUuid(tierId)) return { ok: false, reason: 'not_found' }
-  const r = await callDb<string | null>('admin_set_tier_tables', {
-    p_tier_id: tierId, p_labels: labels, p_guests_per_table: guestsPerTable,
-  })
+  const r = await callDb<string | null>('admin_set_tier_guests', { p_tier_id: tierId, p_guests_per_table: guestsPerTable })
   if (r.kind !== 'ok') return { ok: false, reason: 'failed' }
-  const answer = r.data ?? ''
-  if (answer === 'ok') return { ok: true }
-  if (answer === 'not_found' || answer === 'invalid_guests' || answer === 'has_bookings') return { ok: false, reason: answer }
-  const sep = answer.indexOf(':')
-  const code = answer.slice(0, sep) as (typeof LABELLED)[number]
-  if (sep > 0 && LABELLED.includes(code)) return { ok: false, reason: code, label: answer.slice(sep + 1) }
-  console.error('[admin_set_tier_tables] unexpected answer:', answer)
+  if (r.data === 'ok') return { ok: true }
+  if (r.data === 'not_found' || r.data === 'invalid_guests' || r.data === 'has_bookings') return { ok: false, reason: r.data }
+  console.error('[admin_set_tier_guests] unexpected answer:', r.data)
   return { ok: false, reason: 'failed' }
 }

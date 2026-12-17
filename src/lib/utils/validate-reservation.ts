@@ -1,3 +1,5 @@
+import { readTableNumber } from '@/lib/tables'
+
 export interface ReservationInputItem {
   ticket_type_id: string
   quantity: number
@@ -9,6 +11,8 @@ export interface ReservationInput {
   buyer_phone: string
   buyer_nic: string
   items: ReservationInputItem[]
+  /** Typed by staff for a table Tier (ADR-0008); null if left blank. The database keeps it only on table Tiers. */
+  table_number: string | null
   consent: boolean
 }
 
@@ -71,6 +75,11 @@ export function validateReservationInput(
     return { valid: false, error: `Maximum ${maxPerReservation} tickets per reservation` }
   }
 
+  const tableNumber = readTableNumber(r.table_number)
+  if (!tableNumber.ok) {
+    return { valid: false, error: tableNumber.error }
+  }
+
   if (r.consent !== true) {
     return { valid: false, error: 'Consent is required' }
   }
@@ -82,7 +91,8 @@ export function validateReservationInput(
       buyer_email: (r.buyer_email as string).trim().toLowerCase(),
       buyer_phone: (r.buyer_phone as string).trim(),
       buyer_nic: (r.buyer_nic as string).trim(),
-      items: r.items as ReservationInputItem[],
+      items: (r.items as ReservationInputItem[]).map(i => ({ ticket_type_id: i.ticket_type_id, quantity: i.quantity })),
+      table_number: tableNumber.value,
       consent: true,
     },
   }

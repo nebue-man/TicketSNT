@@ -119,28 +119,22 @@ describe('Door count', () => {
   })
 })
 
-describe("a Tier's Tables", () => {
-  it('sets the Tables and lists them with the Reservation holding each', async () => {
-    expect(await tiers.setTierTables(ids.vipId, ['A1', 'A2'], 8)).toEqual({ ok: true })
-    await reserve('RES-AAAAAA', [ids.vipId, 1])
-    expect(await tiers.getTablesForEvent(ids.eventId)).toEqual([
-      { ticketTypeId: ids.vipId, label: 'A1', reservationId: 'RES-AAAAAA' },
-      { ticketTypeId: ids.vipId, label: 'A2', reservationId: null },
-    ])
+describe("a Tier that comes with a table", () => {
+  it('sets Guests per Table, and clears it', async () => {
+    expect(await tiers.setTierGuests(ids.vipId, 8)).toEqual({ ok: true })
+    expect((await tiers.getTiersForEvent(ids.eventId)).find(x => x.id === ids.vipId)?.guests_per_table).toBe(8)
+    expect(await tiers.setTierGuests(ids.vipId, null)).toEqual({ ok: true })
   })
 
-  it('names the Table a refusal is about', async () => {
-    await tiers.setTierTables(ids.vipId, ['A1'], 8)
-    await reserve('RES-AAAAAA', [ids.vipId, 1])
-    expect(await tiers.setTierTables(ids.vipId, ['A2'], 8)).toEqual({ ok: false, reason: 'taken', label: 'A1' })
-    expect(await tiers.setTierTables(ids.generalId, ['A1'], 8)).toEqual({ ok: false, reason: 'other_tier', label: 'A1' })
-    await reserve('RES-BBBBBB', [ids.generalId, 1])
-    expect(await tiers.setTierTables(ids.generalId, ['G1'], 8)).toEqual({ ok: false, reason: 'has_bookings' })
-    expect(await tiers.setTierTables('foo', ['A1'], 8)).toEqual({ ok: false, reason: 'not_found' })
+  it('refuses switching once the Tier has bookings, and a Tier that does not exist', async () => {
+    await reserve('RES-AAAAAA', [ids.generalId, 1])
+    expect(await tiers.setTierGuests(ids.generalId, 8)).toEqual({ ok: false, reason: 'has_bookings' })
+    expect(await tiers.setTierGuests(ids.vipId, 0)).toEqual({ ok: false, reason: 'invalid_guests' })
+    expect(await tiers.setTierGuests('foo', 8)).toEqual({ ok: false, reason: 'not_found' })
   })
 
   it('answers failed when the database cannot answer', async () => {
-    await t.db.exec('DROP FUNCTION admin_set_tier_tables(uuid, jsonb, int)')
-    expect(await tiers.setTierTables(ids.vipId, ['A1'], 8)).toEqual({ ok: false, reason: 'failed' })
+    await t.db.exec('DROP FUNCTION admin_set_tier_guests(uuid, int)')
+    expect(await tiers.setTierGuests(ids.vipId, 8)).toEqual({ ok: false, reason: 'failed' })
   })
 })

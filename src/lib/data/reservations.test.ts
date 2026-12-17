@@ -11,7 +11,7 @@ vi.mock('@/lib/data/db-adapter', async () => {
 const { createReservation } = await import('./reservations')
 
 let ids: Awaited<ReturnType<typeof seedEvent>>
-const buyer = { buyer_name: 'Amal', buyer_email: 'a@example.com', buyer_phone: '0771234567', buyer_nic: '200012345678', consent: true as const }
+const buyer = { buyer_name: 'Amal', buyer_email: 'a@example.com', buyer_phone: '0771234567', buyer_nic: '200012345678', table_number: null, consent: true as const }
 
 beforeEach(async () => {
   t.db = await createDb()
@@ -33,12 +33,13 @@ describe('createReservation', () => {
     expect(rows).toEqual([{ source: 'box_office', confirmed: true }])
   })
 
-  it('answers the Tables a Reservation and a Door sale were given, for the ticket card', async () => {
-    await t.db.query(`SELECT admin_set_tier_tables($1, '["A1", "A2"]'::jsonb, 8)`, [ids.vipId])
-    const r = await createReservation(ids.eventId, { ...buyer, items: [{ ticket_type_id: ids.vipId, quantity: 1 }] })
-    expect(r).toMatchObject({ ok: true, items: [{ ticket_type_name: 'VIP', quantity: 1, tables: ['A1'], guests_per_table: 8 }] })
-    const door = await createReservation(ids.eventId, { ...buyer, items: [{ ticket_type_id: ids.vipId, quantity: 1 }] }, { admittedAt: null })
-    expect(door).toMatchObject({ ok: true, items: [{ tables: ['A2'] }] })
+  it('keeps the typed table number on a Reservation and a Door sale, and answers it for the ticket card', async () => {
+    await t.db.query('SELECT admin_set_tier_guests($1, 8)', [ids.vipId])
+    const items = [{ ticket_type_id: ids.generalId, quantity: 1 }, { ticket_type_id: ids.vipId, quantity: 1 }]
+    const r = await createReservation(ids.eventId, { ...buyer, items, table_number: 'VIP-3' })
+    expect(r).toMatchObject({ ok: true, items: [{ ticket_type_name: 'General', tables: [] }, { ticket_type_name: 'VIP', quantity: 1, tables: ['VIP-3'], guests_per_table: 8 }] })
+    const door = await createReservation(ids.eventId, { ...buyer, items: [{ ticket_type_id: ids.vipId, quantity: 1 }], table_number: '#7' }, { admittedAt: null })
+    expect(door).toMatchObject({ ok: true, items: [{ tables: ['#7'] }] })
   })
 
   it('refuses more tickets than are left', async () => {
