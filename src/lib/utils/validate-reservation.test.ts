@@ -98,4 +98,19 @@ describe('validateReservationInput', () => {
     const result = validateReservationInput(null, 10)
     expect(result.valid).toBe(false)
   })
+
+  it('reads the optional table number, blank as none, and drops any per-ticket one', () => {
+    const typed = validateReservationInput({ ...valid, table_number: '  A1 / A2 ' }, 10)
+    expect(typed.valid && typed.data.table_number).toBe('A1 / A2')
+    const blank = validateReservationInput({ ...valid, table_number: '' }, 10)
+    expect(blank.valid && blank.data.table_number).toBeNull()
+    const absent = validateReservationInput({ ...valid, items: [{ ticket_type_id: 'x', quantity: 1, table_number: 'Z9' }] }, 10)
+    expect(absent.valid && absent.data).toMatchObject({ table_number: null, items: [{ ticket_type_id: 'x', quantity: 1 }] })
+    expect(absent.valid && absent.data.items[0]).not.toHaveProperty('table_number')
+  })
+
+  it('rejects a table number longer than 40 characters', () => {
+    expect(validateReservationInput({ ...valid, table_number: 'x'.repeat(41) }, 10))
+      .toEqual({ valid: false, error: 'Table number can be at most 40 characters' })
+  })
 })

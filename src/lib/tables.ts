@@ -1,4 +1,4 @@
-// Tables (GLOSSARY.md: Table; ADR-0007). Pure: used by the admin form, the
+// Tables (GLOSSARY.md: Table; ADR-0008). Pure: used by the booking form, the
 // gate phone, the ticket card and the server alike.
 
 /** One Tier's tickets in a Reservation. tables/guests_per_table are absent in Gate lists from before Tables. */
@@ -9,42 +9,22 @@ export interface TicketLine {
   guests_per_table?: number | null
 }
 
-export const MAX_TABLES_PER_TIER = 200
-const LABEL = /^[A-Z0-9][A-Z0-9 -]{0,9}$/
-const RANGE = /^([A-Z]*)(\d+)\s*[-–]\s*([A-Z]*)(\d+)$/
-
-export type TableListResult = { ok: true; labels: string[] } | { ok: false; error: string }
+/** The most characters a typed table number may have (the database checks the same, 0016). */
+export const TABLE_NUMBER_MAX = 40
 
 /**
- * Reads the admin's list of Tables: labels separated by commas or new lines, and
- * ranges of numbered Tables such as A1-A10. Labels are stored in capitals.
- * The database checks the same label rules (0014), plus the event-wide ones.
+ * Reads the table number staff typed on the booking form: any letters, digits
+ * and symbols, trimmed, spaces inside kept as one. Blank or absent is null (it's
+ * optional). Refuses anything that isn't text, or is longer than TABLE_NUMBER_MAX.
  */
-export function parseTableList(text: string): TableListResult {
-  const labels: string[] = []
-  for (const raw of text.split(/[,\n]/)) {
-    const part = raw.trim().replace(/\s+/g, ' ').toUpperCase()
-    if (!part) continue
-    const range = RANGE.exec(part)
-    if (range && range[1] === range[3]) {
-      const [from, to] = [Number(range[2]), Number(range[4])]
-      if (from > to) return { ok: false, error: `"${raw.trim()}" counts backwards` }
-      if (to - from + labels.length >= MAX_TABLES_PER_TIER) return { ok: false, error: `At most ${MAX_TABLES_PER_TIER} Tables per tier` }
-      for (let n = from; n <= to; n++) labels.push(range[1] + n)
-    } else {
-      labels.push(part)
-    }
-  }
-  if (labels.length === 0) return { ok: false, error: 'List at least one Table' }
-  if (labels.length > MAX_TABLES_PER_TIER) return { ok: false, error: `At most ${MAX_TABLES_PER_TIER} Tables per tier` }
-
-  const seen = new Set<string>()
-  for (const label of labels) {
-    if (!LABEL.test(label)) return { ok: false, error: `"${label}" isn't a Table label: use up to 10 letters, digits, spaces or hyphens` }
-    if (seen.has(label)) return { ok: false, error: `${label} is listed twice` }
-    seen.add(label)
-  }
-  return { ok: true, labels }
+export function readTableNumber(raw: unknown): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, value: null }
+  if (typeof raw !== 'string') return { ok: false, error: 'Table number must be text' }
+  // eslint-disable-next-line no-control-regex
+  const value = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!value) return { ok: true, value: null }
+  if (value.length > TABLE_NUMBER_MAX) return { ok: false, error: `Table number can be at most ${TABLE_NUMBER_MAX} characters` }
+  return { ok: true, value }
 }
 
 /** A Reservation's Tables as staff and buyers see them: one line per table Tier. */
@@ -53,7 +33,7 @@ export function tableLines(items: readonly TicketLine[]): string[] {
   for (const item of items) {
     const tables = item.tables ?? []
     if (tables.length === 0) continue
-    const many = tables.length > 1
+    const many = tables.length > 1 || item.quantity > 1
     const guests = item.guests_per_table ? ` · up to ${item.guests_per_table} guests${many ? ' each' : ''}` : ''
     lines.push(`${many ? 'Tables' : 'Table'} ${tables.join(', ')}${guests}`)
   }

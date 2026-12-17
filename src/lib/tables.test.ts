@@ -1,25 +1,22 @@
 import { describe, it, expect } from 'vitest'
-import { parseTableList, tableLines, guestsIn } from './tables'
+import { readTableNumber, tableLines, guestsIn } from './tables'
 
-describe('parseTableList: the admin\'s list of Tables', () => {
-  it('reads labels separated by commas or new lines, in capitals and in order', () => {
-    expect(parseTableList('b2, a1\nVip-3 ,, ')).toEqual({ ok: true, labels: ['B2', 'A1', 'VIP-3'] })
+describe('readTableNumber: the table number staff type on the booking', () => {
+  it('keeps letters, digits and symbols as typed, trimmed, with inner spaces as one', () => {
+    expect(readTableNumber('  vip-3 /  Left #2 ')).toEqual({ ok: true, value: 'vip-3 / Left #2' })
+    expect(readTableNumber('12')).toEqual({ ok: true, value: '12' })
   })
 
-  it('expands a range of numbered Tables', () => {
-    expect(parseTableList('A1-A4, B10–B11')).toEqual({ ok: true, labels: ['A1', 'A2', 'A3', 'A4', 'B10', 'B11'] })
-    expect(parseTableList('1-3')).toEqual({ ok: true, labels: ['1', '2', '3'] })
+  it('treats blank or absent as no table number', () => {
+    expect(readTableNumber(undefined)).toEqual({ ok: true, value: null })
+    expect(readTableNumber(null)).toEqual({ ok: true, value: null })
+    expect(readTableNumber('   ')).toEqual({ ok: true, value: null })
   })
 
-  it('refuses a bad label, a repeated one, a backwards range and an empty list', () => {
-    expect(parseTableList('A1, A#2')).toEqual({ ok: false, error: '"A#2" isn\'t a Table label: use up to 10 letters, digits, spaces or hyphens' })
-    expect(parseTableList('A1-A3, a2')).toEqual({ ok: false, error: 'A2 is listed twice' })
-    expect(parseTableList('A5-A1')).toEqual({ ok: false, error: '"A5-A1" counts backwards' })
-    expect(parseTableList(' , ')).toEqual({ ok: false, error: 'List at least one Table' })
-  })
-
-  it('refuses more than 200 Tables', () => {
-    expect(parseTableList('T1-T201')).toEqual({ ok: false, error: 'At most 200 Tables per tier' })
+  it('refuses anything but text, and more than 40 characters', () => {
+    expect(readTableNumber(12)).toEqual({ ok: false, error: 'Table number must be text' })
+    expect(readTableNumber('x'.repeat(40))).toEqual({ ok: true, value: 'x'.repeat(40) })
+    expect(readTableNumber('x'.repeat(41))).toEqual({ ok: false, error: 'Table number can be at most 40 characters' })
   })
 })
 
@@ -36,6 +33,11 @@ describe('tableLines: how gate staff and buyers see a Reservation\'s Tables', ()
       { ticket_type_name: 'VIP', quantity: 2, tables: ['A1', 'A4'], guests_per_table: 8 },
       { ticket_type_name: 'Platinum', quantity: 1, tables: ['P2'], guests_per_table: 10 },
     ])).toEqual(['Tables A1, A4 · up to 8 guests each', 'Table P2 · up to 10 guests'])
+  })
+
+  it('says Tables, with guests each, when one typed number covers several Tables', () => {
+    expect(tableLines([{ ticket_type_name: 'VIP', quantity: 2, tables: ['A1 & A2'], guests_per_table: 8 }]))
+      .toEqual(['Tables A1 & A2 · up to 8 guests each'])
   })
 
   it('shows nothing for standing tickets only, or a list from before Tables existed', () => {

@@ -17,10 +17,10 @@ beforeEach(async () => {
   ids = await seedEvent(t.db, { capacity: 2 })
 })
 
-async function reserve(quantity: number, eventId = ids.eventId) {
+async function reserve(quantity: number, eventId = ids.eventId, extra: Record<string, unknown> = {}) {
   const body = {
     buyer_name: 'Amal Perera', buyer_email: 'amal@example.com', buyer_phone: '0771234567', buyer_nic: '200012345678',
-    items: [{ ticket_type_id: ids.generalId, quantity }], consent: true,
+    items: [{ ticket_type_id: ids.generalId, quantity }], consent: true, ...extra,
   }
   const res = await POST(new NextRequest(`https://tickets.test/api/reserve?eventId=${eventId}`, { method: 'POST', body: JSON.stringify(body) }))
   return { status: res.status, body: await res.json() }
@@ -31,9 +31,17 @@ describe('POST /api/reserve', () => {
     expect(await reserve(1)).toMatchObject({ status: 201, body: { reservationId: expect.stringMatching(/^RES-/) } })
   })
 
-  it('answers the Tables the Reservation was given', async () => {
-    await t.db.query(`SELECT admin_set_tier_tables($1, '["A1"]'::jsonb, 8)`, [ids.generalId])
-    expect(await reserve(1)).toMatchObject({ status: 201, body: { items: [{ ticket_type_name: 'General', tables: ['A1'], guests_per_table: 8 }] } })
+  it('keeps the table number staff typed for a table Tier, and answers it', async () => {
+    await t.db.query('SELECT admin_set_tier_guests($1, 8)', [ids.generalId])
+    expect(await reserve(1, ids.eventId, { table_number: ' T-12 ' })).toMatchObject({
+      status: 201, body: { items: [{ ticket_type_name: 'General', tables: ['T-12'], guests_per_table: 8 }] },
+    })
+  })
+
+  it('refuses a table number longer than 40 characters', async () => {
+    expect(await reserve(1, ids.eventId, { table_number: 'x'.repeat(41) })).toEqual({
+      status: 422, body: { error: 'Table number can be at most 40 characters' },
+    })
   })
 
   it('answers 409 capacity_exceeded when the tickets are gone', async () => {

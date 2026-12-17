@@ -1,7 +1,7 @@
 # ADR-0007 — A Table is one ticket, counted as its guests
 
 **Date:** 2026-12-16  
-**Status:** Accepted.
+**Status:** Accepted. The Table list and automatic assignment are replaced by ADR-0008 (staff type the table number).
 
 SNT sells VIP (and similar) Tiers with a venue **Table**, and gate staff need to see which Table a guest's party goes to. We had to decide what one ticket of such a Tier *is*. The options were: one seat (Tables filled by seats, or one Table per Reservation however many seats it holds), or one whole Table.
 

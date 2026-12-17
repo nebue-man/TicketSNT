@@ -4,7 +4,7 @@ import { useState } from 'react'
 import QRCode from 'react-qr-code'
 import type { Event, TicketType } from '@/types/database'
 import { TicketTypeRow } from './TicketTypeRow'
-import { readTicketLine, tableLines, type TicketLine } from '@/lib/tables'
+import { readTicketLine, tableLines, type TicketLine, TABLE_NUMBER_MAX } from '@/lib/tables'
 
 interface Props {
   event: Event
@@ -49,22 +49,24 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 function LineInput({
-  id, label, type = 'text', autoComplete, value, onChange, error, placeholder,
+  id, label, type = 'text', autoComplete, value, onChange, error, placeholder, maxLength, hint,
 }: {
   id: string; label: string; type?: string; autoComplete?: string
   value: string; onChange: (v: string) => void; error?: string; placeholder?: string
+  maxLength?: number; hint?: string
 }) {
   return (
     <div className="field">
       <label htmlFor={id} className="label">{label}</label>
       <input
-        id={id} type={type} autoComplete={autoComplete} value={value} placeholder={placeholder}
+        id={id} type={type} autoComplete={autoComplete} value={value} placeholder={placeholder} maxLength={maxLength}
         onChange={e => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         className="input"
       />
-      {error && <p id={`${id}-error`} className="field-error">{error}</p>}
+      {error ? <p id={`${id}-error`} className="field-error">{error}</p>
+        : hint && <p id={`${id}-hint`} className="hint">{hint}</p>}
     </div>
   )
 }
@@ -209,6 +211,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
   const [buyerEmail, setBuyerEmail] = useState('')
   const [buyerPhone, setBuyerPhone] = useState('')
   const [buyerNic, setBuyerNic] = useState('')
+  const [tableNumber, setTableNumber] = useState('')
   const [consent, setConsent] = useState(false)
   const [status, setStatus] = useState<FormStatus>('idle')
   const [serverError, setServerError] = useState('')
@@ -222,6 +225,8 @@ export function ReservationForm({ event, ticketTypes }: Props) {
 
   const totalTickets = Object.values(quantities).reduce((sum, q) => sum + q, 0)
   const isDoorSale = saleType !== 'reservation'
+  // The table number field shows only while a table Tier is in the booking (ADR-0008).
+  const hasTableTier = ticketTypes.some(tt => tt.guests_per_table && (quantities[tt.id] ?? 0) > 0)
 
   function chooseSaleType(next: SaleType) {
     setSaleType(next)
@@ -267,6 +272,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
           buyer_name: buyerName, buyer_email: buyerEmail,
           buyer_phone: buyerPhone, buyer_nic: buyerNic,
           items, consent,
+          table_number: hasTableTier && tableNumber.trim() ? tableNumber : undefined,
           door_sale: saleType === 'door_now' ? { mode: 'now' }
             : saleType === 'door_paper' ? { mode: 'paper', admitted_at: new Date(paperTime).toISOString() }
             : undefined,
@@ -289,12 +295,12 @@ export function ReservationForm({ event, ticketTypes }: Props) {
         return { name: tt?.name ?? 'Ticket', quantity: item.quantity }
       })
 
-      // The Tables given (ADR-0007). items is null if they couldn't be read back; the Reservation is saved anyway.
+      // The table numbers kept (ADR-0008). items is null if they couldn't be read back; the Reservation is saved anyway.
       const given: TicketLine[] | null = Array.isArray(json.items)
         ? (json.items as unknown[]).map(readTicketLine).filter((i): i is TicketLine => i !== null)
         : null
       const boughtTable = items.some(i => ticketTypes.find(t => t.id === i.ticket_type_id)?.guests_per_table)
-      setTables(given ? tableLines(given) : boughtTable ? ['Table given: see the Buyers list'] : [])
+      setTables(given ? tableLines(given) : boughtTable && tableNumber.trim() ? [`Table ${tableNumber.trim()}`] : [])
       setReservationId(json.reservationId)
       setSubmittedItems(submitted)
       setSubmittedSaleType(saleType)
@@ -311,6 +317,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
     setBuyerEmail('')
     setBuyerPhone('')
     setBuyerNic('')
+    setTableNumber('')
     setConsent(false)
     setStatus('idle')
     setServerError('')
@@ -442,6 +449,14 @@ export function ReservationForm({ event, ticketTypes }: Props) {
           ))}
         </div>
         {fieldErrors.items && <p className="field-error" role="alert">{fieldErrors.items}</p>}
+        {hasTableTier && (
+          <div className="mt-6 max-w-[320px]">
+            <LineInput id="table_number" label="Table number (optional)" autoComplete="off"
+              value={tableNumber} onChange={setTableNumber} maxLength={TABLE_NUMBER_MAX}
+              placeholder="e.g. A1, 12, VIP-3"
+              hint="Shown to gate staff when the ticket is scanned." />
+          </div>
+        )}
       </section>
 
       <section>

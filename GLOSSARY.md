@@ -11,8 +11,8 @@ One buyer's booking of one or more tickets for one event, identified by a Reserv
 _Avoid_: Booking, order, ticket (when meaning the whole group)
 
 **Table**:
-The venue table sold as one ticket of certain Tiers (such as VIP): one such ticket is one whole Table for the buyer's party, priced per Table, admitting up to that Tier's Guests per Table (e.g. 8). It counts as one ticket toward the event's max tickets per **Reservation**. Each Table is named by a short label of letters and digits (e.g. A1), unique within its event so no two Tiers share a Table, and given automatically when the ticket is reserved: the first free one in the order the admin listed that Tier's Tables. Strangers never share a Table, and the rest of a **Reservation** (e.g. its General tickets, which are standing) doesn't sit at it. A voided Reservation frees its Tables. Shown on the ticket card, the **Buyers list**, the **Guest list** and the **Scan outcome**, as "Table A1".
-_Avoid_: Seat, booth, section, table number (as the term; it's the label)
+The venue table sold as one ticket of certain Tiers (such as VIP): one such ticket is one whole Table for the buyer's party, priced per Table, admitting up to that Tier's Guests per Table (e.g. 8). It counts as one ticket toward the event's max tickets per **Reservation**. Staff type its table number on the booking form (optional, any letters, digits and symbols, e.g. 12 or VIP-3); nothing is given out automatically (ADR-0008). Strangers never share a Table, and the rest of a **Reservation** (e.g. its General tickets, which are standing) doesn't sit at it. Shown as typed on the ticket card, the **Buyers list**, the **Guest list** and the **Scan outcome**, as "Table 12".
+_Avoid_: Seat, booth, section
 
 ### Gate
 

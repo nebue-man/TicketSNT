@@ -1,31 +1,24 @@
-import type { SetTablesRefusal } from '@/lib/data/admin/tiers'
+import type { SetGuestsRefusal } from '@/lib/data/admin/tiers'
 
-/** Why a Tier's Tables couldn't be set, in the admin's words. */
-export function tablesRefusalMessage(r: SetTablesRefusal): string {
+/** Why a Tier couldn't be switched to or from coming with a table, in the admin's words. */
+export function guestsRefusalMessage(r: SetGuestsRefusal): string {
   switch (r.reason) {
     case 'not_found':      return 'Tier not found'
     case 'invalid_guests': return 'Guests per table must be at least 1'
-    case 'has_bookings':   return 'This tier has already sold tickets without tables, so it can’t be given tables'
-    case 'invalid':        return `"${r.label}" isn’t a Table label: use up to 10 letters, digits, spaces or hyphens`
-    case 'duplicate':      return `${r.label} is listed twice`
-    case 'other_tier':     return `${r.label} is already a Table of another tier`
-    case 'taken':          return `${r.label} is taken by a reservation, so it can’t be removed or renamed`
+    case 'has_bookings':   return 'This tier already has bookings, so it can’t be switched to or from tables'
   }
 }
 
-/** Reads { tables: string[] | null, guestsPerTable } from a request body. undefined = not given. */
-export function readTablesBody(body: Record<string, unknown>):
+/** Reads { guestsPerTable: number | null } from a request body: null = standing Tier. undefined = not given. */
+export function readGuestsBody(body: Record<string, unknown>):
   | { given: false }
-  | { given: true; labels: string[] | null; guestsPerTable: number | null }
+  | { given: true; guestsPerTable: number | null }
   | { given: true; error: string } {
-  if (!('tables' in body)) return { given: false }
-  if (body.tables === null) return { given: true, labels: null, guestsPerTable: null }
-  if (!Array.isArray(body.tables) || !body.tables.every(t => typeof t === 'string') || body.tables.length === 0) {
-    return { given: true, error: 'List at least one Table' }
-  }
+  if (!('guestsPerTable' in body)) return { given: false }
   const guests = body.guestsPerTable
+  if (guests === null) return { given: true, guestsPerTable: null }
   if (typeof guests !== 'number' || !Number.isInteger(guests) || guests < 1) {
     return { given: true, error: 'Guests per table must be at least 1' }
   }
-  return { given: true, labels: body.tables as string[], guestsPerTable: guests }
+  return { given: true, guestsPerTable: guests }
 }

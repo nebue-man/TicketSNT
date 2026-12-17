@@ -20,7 +20,7 @@ export function TicketTypeRow({ ticketType, quantity, onChange, max }: Props) {
   const soldOut = available <= 0
   const lowStock = !soldOut && available <= 10
   const selected = quantity > 0
-  // A table Tier: one ticket is one whole Table (ADR-0007).
+  // A table Tier: one ticket is one whole Table (ADR-0007, ADR-0008).
   const perTable = ticketType.guests_per_table !== null
   const unit = (n: number) => perTable ? (n === 1 ? 'table' : 'tables') : ''
 
