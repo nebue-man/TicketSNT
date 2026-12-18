@@ -58,10 +58,16 @@ export default async function ReservationsPage({ params, searchParams }: Props) 
           <Link href={`/admin/events/${id}`} className="navlink">← {event.name}</Link>
           <h1 className="h1 mt-1">Reservations</h1>
         </div>
-        <p className="meta flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-accent" aria-hidden="true" />
-          Live · updates every 10 s
-        </p>
+        <div className="flex flex-wrap items-center gap-4">
+          <p className="meta flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-accent" aria-hidden="true" />
+            Live · updates every 10 s
+          </p>
+          {/* The Buyers sheet: active Reservations, one tab per Tier (ADR-0010). */}
+          <a href={`/api/admin/events/${id}/buyers-sheet`} download className="btn btn-secondary btn-sm">
+            Download Excel
+          </a>
+        </div>
       </div>
 
       <nav className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2" aria-label="Filter reservations">

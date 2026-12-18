@@ -1,6 +1,7 @@
 import { callDb, DbFailure, isUuid, type DbWrite } from '@/lib/data/db'
 import type { Reservation } from '@/types/database'
 import type { TicketLine } from '@/lib/tables'
+import type { BuyersSheetData } from '@/lib/admin/buyers-sheet'
 
 export interface TierStat {
   id: string
@@ -41,4 +42,16 @@ export async function getReservationsForEvent(eventId: string): Promise<AdminRes
 export async function voidReservation(id: string): Promise<DbWrite> {
   const r = await callDb('admin_void_reservation', { p_id: id })
   return r.kind === 'ok' ? { ok: true } : { ok: false, reason: 'failed' }
+}
+
+/**
+ * What the Buyers sheet needs: every Tier and each active Reservation's
+ * tickets per Tier (migration 0018, ADR-0010). Throws DbFailure if the
+ * database can't answer.
+ */
+export async function getBuyersSheetData(eventId: string): Promise<BuyersSheetData> {
+  if (!isUuid(eventId)) return { tiers: [], lines: [] }
+  const r = await callDb<BuyersSheetData>('admin_get_buyers_sheet', { p_event_id: eventId })
+  if (r.kind !== 'ok') throw new DbFailure('admin_get_buyers_sheet')
+  return { tiers: r.data?.tiers ?? [], lines: r.data?.lines ?? [] }
 }
