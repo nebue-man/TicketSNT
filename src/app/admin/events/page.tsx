@@ -2,25 +2,27 @@ import Link from 'next/link'
 import { getAllEvents } from '@/lib/data/admin/events'
 import { StatusBadge } from '@/components/admin/StatusBadge'
 import { Flyer } from '@/components/Flyer'
+import { RestoreEventButton } from '@/components/admin/RestoreEventButton'
 
 export default async function AdminEventsPage({
   searchParams,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
-  const showArchived = (await searchParams).archived === '1'
+  const showDeleted = (await searchParams).deleted === '1'
   const allEvents = await getAllEvents()
-  const archivedCount = allEvents.filter(e => e.status === 'archived').length
-  const events = allEvents.filter(e => (e.status === 'archived') === showArchived)
+  // 'archived' is the database's name for a Deleted event (ADR-0009).
+  const deletedCount = allEvents.filter(e => e.status === 'archived').length
+  const events = allEvents.filter(e => (e.status === 'archived') === showDeleted)
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
         <div>
-          <h1 className="h1">{showArchived ? 'Archived events' : 'Events'}</h1>
-          {(showArchived || archivedCount > 0) && (
-            <Link href={showArchived ? '/admin/events' : '/admin/events?archived=1'} className="navlink mt-1">
-              {showArchived ? '← Back to events' : `Show archived (${archivedCount})`}
+          <h1 className="h1">{showDeleted ? 'Deleted events' : 'Events'}</h1>
+          {(showDeleted || deletedCount > 0) && (
+            <Link href={showDeleted ? '/admin/events' : '/admin/events?deleted=1'} className="navlink mt-1">
+              {showDeleted ? '← Back to events' : `Show deleted (${deletedCount})`}
             </Link>
           )}
         </div>
@@ -29,8 +31,8 @@ export default async function AdminEventsPage({
 
       {events.length === 0 ? (
         <div className="card p-8 text-center">
-          <p className="h3">{showArchived ? 'No archived events.' : 'No events yet.'}</p>
-          {!showArchived && (
+          <p className="h3">{showDeleted ? 'No deleted events.' : 'No events yet.'}</p>
+          {!showDeleted && (
             <p className="meta mt-1">Create your first event, then add its ticket tiers.</p>
           )}
         </div>
@@ -56,8 +58,10 @@ export default async function AdminEventsPage({
                     <p className="meta">{event.venue}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Link href={`/admin/events/${event.id}/edit`} className="btn btn-secondary btn-sm">Edit</Link>
+                <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                  {showDeleted
+                    ? <RestoreEventButton id={event.id} name={event.name} />
+                    : <Link href={`/admin/events/${event.id}/edit`} className="btn btn-secondary btn-sm">Edit</Link>}
                   <Link href={`/admin/events/${event.id}`} className="btn btn-secondary btn-sm">Open dashboard</Link>
                 </div>
               </li>

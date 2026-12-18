@@ -244,7 +244,7 @@
   .badge::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
   .badge[data-status="published"] { color: var(--color-accent); }
   .badge[data-status="closed"] { color: var(--color-warn); }
-  .badge[data-status="archived"] { color: var(--color-faint); }
+  .badge[data-status="archived"] { color: var(--color-faint); } /* Deleted */
   .badge[data-status="void"] { color: var(--color-danger-text); }
   .badge[data-status="admitted"] { color: var(--color-accent); }
 

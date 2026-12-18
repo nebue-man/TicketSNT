@@ -41,7 +41,7 @@ export async function createEvent(insert: EventInsert): Promise<{ ok: true; id: 
   return r.kind === 'ok' && typeof r.data === 'string' ? { ok: true, id: r.data } : { ok: false, reason: 'failed' }
 }
 
-/** The fields an edit save may change. Status isn't one: only Close, Archive and Restore change it. */
+/** The fields an edit save may change. Status isn't one: only Delete and Restore change it. */
 export type EventPatch = Partial<Omit<EventInsert, 'status'>>
 
 /**
@@ -69,7 +69,7 @@ export async function updateEvent(id: string, patch: EventPatch): Promise<DbWrit
   return r.kind === 'ok' ? { ok: true } : { ok: false, reason: 'failed' }
 }
 
-/** The lifecycle functions answer 'ok' or a reason (migrations 0011 and 0012). */
+/** The lifecycle functions answer 'ok' or a reason (migration 0017). */
 async function lifecycle<R extends string>(fn: string, id: string, reasons: readonly (R | 'not_found')[]): Promise<DbWrite<R | 'not_found'>> {
   if (!isUuid(id)) return { ok: false, reason: 'not_found' }
   const r = await callDb<string>(fn, { p_id: id })
@@ -80,22 +80,15 @@ async function lifecycle<R extends string>(fn: string, id: string, reasons: read
   return { ok: false, reason: 'failed' }
 }
 
-/** Stops sales. Refused for an archived event, which stays archived. */
-export function closeEvent(id: string) {
-  return lifecycle('admin_close_event', id, ['not_found', 'archived'] as const)
-}
-
-/** Deletes an event made by mistake. Refused once it has any Reservation. */
+/**
+ * Deletes an event: hides it from the events list, stops its sales and shuts
+ * its gate, keeping every record (ADR-0009). Nothing is ever erased.
+ */
 export function deleteEvent(id: string) {
-  return lifecycle('admin_delete_event', id, ['not_found', 'has_reservations'] as const)
+  return lifecycle('admin_delete_event', id, ['not_found'] as const)
 }
 
-/** Hides an ended event from the admin list, keeping all its records. */
-export function archiveEvent(id: string) {
-  return lifecycle('admin_archive_event', id, ['not_found'] as const)
-}
-
-/** Brings an archived event back as closed (sales stay shut). */
+/** Brings a deleted event back exactly as it was before (Published, or Closed). */
 export function restoreEvent(id: string) {
-  return lifecycle('admin_restore_event', id, ['not_found', 'not_archived'] as const)
+  return lifecycle('admin_restore_event', id, ['not_found', 'not_deleted'] as const)
 }

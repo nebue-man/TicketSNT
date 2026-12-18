@@ -9,7 +9,7 @@ describe('StatusBadge', () => {
   it.each([
     ['published', 'Published'],
     ['closed', 'Closed'],
-    ['archived', 'Archived'],
+    ['archived', 'Deleted'],
   ] as const)('labels a %s event %j', (status, label) => {
     expect(render(<StatusBadge status={status} />).container.textContent).toBe(label)
   })
