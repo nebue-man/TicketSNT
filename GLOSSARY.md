@@ -56,6 +56,10 @@ _Avoid_: Check-in list, attendance
 The admin's Reservations page for an event: every **Reservation**, tabbed into not yet admitted, admitted and voided, with counts and search. It refreshes itself every 10 seconds. A voided Reservation counts as voided even if it was admitted first. It misses **Offline scans** until the **Gate phone** switches back online.
 _Avoid_: Attendance list, check-in list
 
+**Buyers sheet**:
+The admin's Excel download of an event's active **Reservations**, from the **Buyers list** (ADR-0010). A Summary tab gives each Tier's bookings, tickets, guests and admitted guests; then one tab per Tier, in Tiers-page order, lists one row per Reservation per Tier, by buyer name. A Reservation with tickets of several Tiers appears on each of their tabs, showing its other Tiers. Voided Reservations are left out. Like the Buyers list, it misses **Offline scans** not yet uploaded. Admin only, since it holds buyers' contact details and NICs; it works for **Deleted** events too.
+_Avoid_: Guest list (that's the gate screen), export, report
+
 **Offline scan**:
 A **Scan** decided on the **Gate phone** from its **Gate list**, made while staff have switched the phone to offline mode; it reaches the server only when staff switch the phone back online.
 _Avoid_: Local scan, cached scan
