@@ -6,14 +6,14 @@ import { EventFields, type EventFieldValues } from '@/components/admin/EventFiel
 import type { Event } from '@/types/database'
 import { eventTimeToInput } from '@/lib/utils/event-time'
 
-type Action = 'close' | 'archive' | 'restore' | 'delete'
+type Action = 'delete' | 'restore'
 
-const CONFIRM: Record<Action, string> = {
-  close: 'Close this event? Ticket sales stop. This cannot be undone.',
-  archive: 'Archive this event? It will be hidden from your events list, but all reservations, scans and door counts are kept.\n\n' +
-    'Make sure every gate phone that used offline mode has uploaded its scans first.',
-  restore: 'Restore this event? It goes back in your events list as closed.',
-  delete: 'Delete this event permanently? Its ticket tiers are deleted too. This cannot be undone.',
+/** The confirm text for Delete or Restore (ADR-0009). */
+function confirmText(action: Action, name: string): string {
+  if (action === 'restore') return `Restore "${name}"? It goes back in your events list exactly as it was before.`
+  return `Delete "${name}"? It leaves your events list, ticket sales stop and its gate page closes. ` +
+    'Its bookings, scans and door count are kept, and you can restore it from Deleted events.\n\n' +
+    'Make sure every gate phone that used offline mode has uploaded its scans first.'
 }
 
 export default function EditEventForm({ event }: { event: Event }) {
@@ -30,8 +30,7 @@ export default function EditEventForm({ event }: { event: Event }) {
   const [submitting, setSubmitting] = useState(false)
   const [busy, setBusy] = useState<Action | null>(null)
   const [error, setError] = useState('')
-  const isClosed = event.status === 'closed' || event.status === 'archived'
-  const isArchived = event.status === 'archived'
+  const isDeleted = event.status === 'archived' // the database's name for Deleted
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -63,7 +62,7 @@ export default function EditEventForm({ event }: { event: Event }) {
   }
 
   async function runAction(action: Action) {
-    if (!window.confirm(CONFIRM[action])) return
+    if (!window.confirm(confirmText(action, event.name))) return
     setBusy(action)
     setError('')
     try {
@@ -104,43 +103,26 @@ export default function EditEventForm({ event }: { event: Event }) {
       </form>
 
       <section className="card p-6 sm:p-8" aria-labelledby="event-actions-h">
-        <h2 id="event-actions-h" className="h2 mb-2">Close, archive or delete</h2>
+        <h2 id="event-actions-h" className="h2 mb-2">{isDeleted ? 'Restore' : 'Delete'}</h2>
         <ul className="divide-y divide-line">
-          {!isClosed && (
-            <ActionRow
-              title="Close event"
-              text="Stops ticket sales now. This cannot be undone."
-              button={busy === 'close' ? 'Closing…' : 'Close event'}
-              disabled={busy !== null}
-              onClick={() => runAction('close')}
-              danger
-            />
-          )}
-          {isArchived ? (
+          {isDeleted ? (
             <ActionRow
               title="Restore event"
-              text="Puts it back in your events list as closed."
+              text="This event is deleted. Restoring puts it back in your events list exactly as it was."
               button={busy === 'restore' ? 'Restoring…' : 'Restore event'}
               disabled={busy !== null}
               onClick={() => runAction('restore')}
             />
           ) : (
             <ActionRow
-              title="Archive event"
-              text="For an event that has ended. Hides it from your events list and keeps all its records."
-              button={busy === 'archive' ? 'Archiving…' : 'Archive event'}
+              title="Delete event"
+              text="Removes it from your events list, stops ticket sales and closes its gate page. All its bookings, scans and door count are kept, and you can restore it."
+              button={busy === 'delete' ? 'Deleting…' : 'Delete event'}
               disabled={busy !== null}
-              onClick={() => runAction('archive')}
+              onClick={() => runAction('delete')}
+              danger
             />
           )}
-          <ActionRow
-            title="Delete event"
-            text="For an event made by mistake. Only works while it has no reservations."
-            button={busy === 'delete' ? 'Deleting…' : 'Delete event'}
-            disabled={busy !== null}
-            onClick={() => runAction('delete')}
-            danger
-          />
         </ul>
       </section>
     </div>

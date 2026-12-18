@@ -49,44 +49,26 @@ describe('admin events', () => {
     expect(await events.updateEvent(NOBODY, { venue: 'Lotus Tower' })).toEqual({ ok: false, reason: 'not_found' })
   })
 
-  it('closes an event', async () => {
-    const { eventId } = await seedEvent(t.db)
-    expect(await events.closeEvent(eventId)).toEqual({ ok: true })
-    expect(await events.getAdminEvent(eventId)).toMatchObject({ status: 'closed' })
-  })
-
-  it('refuses to close an archived event, which stays archived', async () => {
-    const { eventId } = await seedEvent(t.db)
-    await events.archiveEvent(eventId)
-    expect(await events.closeEvent(eventId)).toEqual({ ok: false, reason: 'archived' })
+  it('deletes an event by hiding it, keeping it and its Reservations', async () => {
+    const { eventId, generalId } = await seedEvent(t.db)
+    await reserve(eventId, generalId)
+    expect(await events.deleteEvent(eventId)).toEqual({ ok: true })
     expect(await events.getAdminEvent(eventId)).toMatchObject({ status: 'archived' })
   })
 
-  it('deletes an event with no Reservations', async () => {
+  it('restores a deleted event exactly as it was', async () => {
     const { eventId } = await seedEvent(t.db)
     expect(await events.deleteEvent(eventId)).toEqual({ ok: true })
-    expect(await events.getAdminEvent(eventId)).toBeNull()
-  })
-
-  it('refuses to delete an event once it has a Reservation', async () => {
-    const { eventId, generalId } = await seedEvent(t.db)
-    await reserve(eventId, generalId)
-    expect(await events.deleteEvent(eventId)).toEqual({ ok: false, reason: 'has_reservations' })
-  })
-
-  it('archives an event and restores it as closed', async () => {
-    const { eventId } = await seedEvent(t.db)
-    expect(await events.archiveEvent(eventId)).toEqual({ ok: true })
     expect(await events.restoreEvent(eventId)).toEqual({ ok: true })
-    expect(await events.getAdminEvent(eventId)).toMatchObject({ status: 'closed' })
+    expect(await events.getAdminEvent(eventId)).toMatchObject({ status: 'published' })
   })
 
-  it('refuses to restore an event that is not archived', async () => {
+  it('refuses to restore an event that is not deleted', async () => {
     const { eventId } = await seedEvent(t.db)
-    expect(await events.restoreEvent(eventId)).toEqual({ ok: false, reason: 'not_archived' })
+    expect(await events.restoreEvent(eventId)).toEqual({ ok: false, reason: 'not_deleted' })
   })
 
-  it.each(['closeEvent', 'deleteEvent', 'archiveEvent', 'restoreEvent'] as const)('%s refuses an event that does not exist', async fn => {
+  it.each(['deleteEvent', 'restoreEvent'] as const)('%s refuses an event that does not exist', async fn => {
     expect(await events[fn](NOBODY)).toEqual({ ok: false, reason: 'not_found' })
   })
 
@@ -98,9 +80,7 @@ describe('admin events', () => {
   it.each([
     ['createEvent', 'admin_create_event', () => events.createEvent(NEW_EVENT)],
     ['updateEvent', 'admin_update_event', async () => events.updateEvent((await seedEvent(t.db)).eventId, { venue: 'X' })],
-    ['closeEvent', 'admin_close_event', async () => events.closeEvent((await seedEvent(t.db)).eventId)],
     ['deleteEvent', 'admin_delete_event', async () => events.deleteEvent((await seedEvent(t.db)).eventId)],
-    ['archiveEvent', 'admin_archive_event', async () => events.archiveEvent((await seedEvent(t.db)).eventId)],
     ['restoreEvent', 'admin_restore_event', async () => events.restoreEvent((await seedEvent(t.db)).eventId)],
   ] as const)('%s answers failed when the database cannot run it', async (_name, fn, write) => {
     await t.db.exec(`DROP FUNCTION ${fn}`)
@@ -111,6 +91,6 @@ describe('admin events', () => {
     expect(await events.getAdminEvent('foo')).toBeNull()
     expect(await events.updateEvent('foo', { venue: 'X' })).toEqual({ ok: false, reason: 'not_found' })
     expect(await events.deleteEvent('foo')).toEqual({ ok: false, reason: 'not_found' })
-    expect(await events.closeEvent('foo')).toEqual({ ok: false, reason: 'not_found' })
+    expect(await events.restoreEvent('foo')).toEqual({ ok: false, reason: 'not_found' })
   })
 })

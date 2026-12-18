@@ -1,3 +1,4 @@
+/** 'archived' is a Deleted event: the database keeps the old name (ADR-0009). */
 export type EventStatus = 'draft' | 'published' | 'closed' | 'archived'
 export type ReservationStatus = 'active' | 'void'
 

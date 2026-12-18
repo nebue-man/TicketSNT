@@ -12,7 +12,7 @@ const SHOWN_AS: Record<EventStatus, Exclude<EventStatus, 'draft'>> = {
 const LABELS: Record<Exclude<EventStatus, 'draft'>, string> = {
   published: 'Published',
   closed: 'Closed',
-  archived: 'Archived',
+  archived: 'Deleted', // the database's name for a Deleted event (ADR-0009)
 }
 
 export function StatusBadge({ status }: { status: EventStatus }) {

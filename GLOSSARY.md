@@ -81,15 +81,15 @@ An event staff can see and take **Reservations** for. Every event is Published f
 _Avoid_: Live, open, draft
 
 **Closed**:
-An event whose **Sales window** has ended for good: no new **Reservations**, while its existing Reservations and **Admissions** are kept. Saving an edit never changes an event's status, so it can't reopen a Closed event. An **Archived** event can't be Closed.
+An older event whose **Sales window** the admin ended, back when events could be closed: no new **Reservations**, while its existing Reservations and **Admissions** are kept. No event can be newly Closed; the ones already Closed stay so, and can be **Deleted** like any other. Saving an edit never changes an event's status, so it can't reopen a Closed event.
 _Avoid_: Ended, finished, cancelled
 
-**Archived**:
-An event hidden from the admin's events list and no longer on sale, with all its Reservations, **Scans** and **Door count** kept. Restoring it brings it back **Closed**, never **Published**.
-_Avoid_: Deleted, hidden
+**Deleted**:
+An event the admin has removed from the events list, after confirming: it's no longer on sale and its gate is shut, but all its Reservations, **Scans** and **Door count** are kept. Nothing is ever erased, even for an event with no Reservations. Deleted events are listed apart, and restoring one brings it back exactly as it was before (**Published**, or **Closed** if it was).
+_Avoid_: Archived, hidden, erased
 
 **Sales window**:
-The period during which a **Reservation** can be made for an event: from the moment it's created until it's **Closed** or **Archived**. The system must be fully online throughout it.
+The period during which a **Reservation** can be made for an event: from the moment it's created until it's **Deleted** (or, for older events, **Closed**). Nothing ends it automatically: sales stop in practice once the event is over. The system must be fully online throughout it.
 _Avoid_: Booking period, on-sale
 
 **Doors**:
