@@ -7,7 +7,7 @@
 // including the same ticket at two gates at the same moment, rescans, unknown
 // tickets and a wrong gate PIN. It checks that every ticket was Admitted
 // exactly once, that the Door count matches, and how long Scans took against
-// the phone's 5 s limit (SCAN_TIMEOUT_MS). At the end it archives the event.
+// the phone's 5 s limit (SCAN_TIMEOUT_MS). At the end it Deletes the event (ADR-0009: hidden, records kept).
 //
 // It writes to whatever database the deploy uses. Point it at a preview
 // deploy, and check first which Supabase project that preview talks to.
@@ -24,7 +24,7 @@
 //   --rescan SHARE    Share of tickets scanned again later           [0.05]
 //   --bogus N         Scans of tickets that don't exist              [10]
 //   --wrong-pin N     Scans with a wrong gate PIN                    [5]
-//   --keep            Leave the test event as it is (don't archive)
+//   --keep            Leave the test event as it is (don't Delete)
 //
 // Optional: VERCEL_BYPASS_SECRET, if the preview has Deployment Protection
 // (Vercel → Settings → Deployment Protection → Protection Bypass for Automation).
@@ -351,12 +351,12 @@ async function main() {
     if (seeding.failures.length) checks.problems.push(`${seeding.failures.length} Reservations failed to sell — first: ${seeding.failures[0]}`)
     pass = report({ o, setup, seeding, run, checks, finalCount })
   } finally {
-    if (o.keep) console.log(`\nKept the test event ${setup.eventId}. Archive it in admin when done.`)
+    if (o.keep) console.log(`\nKept the test event ${setup.eventId}. Delete it in admin when done.`)
     else {
-      const r = await call(`/api/admin/events/${setup.eventId}`, { cookie: admin, body: { action: 'archive' } })
+      const r = await call(`/api/admin/events/${setup.eventId}`, { method: 'DELETE', cookie: admin })
       console.log(r.status === 200
-        ? `\nArchived the test event. (It has Reservations, so it can't be deleted.)`
-        : `\nCould not archive the test event ${setup.eventId} — archive it in admin. ${explain(r)}`)
+        ? `\nDeleted the test event (hidden under Show deleted; its records are kept).`
+        : `\nCould not Delete the test event ${setup.eventId} — Delete it in admin. ${explain(r)}`)
     }
   }
   return pass ? 0 : 1
