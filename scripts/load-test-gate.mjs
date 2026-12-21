@@ -284,6 +284,10 @@ function report({ o, setup, seeding, run, checks, finalCount }) {
   console.log(`  ${latencyLine(results.map(r => r.ms))}`)
   console.log(`  First 10 Scans (cold start?): ${firstTen.map(Math.round).join(', ')} ms`)
   console.log(`  Outcomes: ${Object.entries(outcomes).map(([k, v]) => `${k} ${v}`).join(' · ')}`)
+  for (const key of Object.keys(outcomes)) {
+    const ms = answered.filter(r => (r.outcome === 'not_admitted' ? `not_admitted/${r.reason}` : r.outcome) === key).map(r => r.ms)
+    console.log(`    ${key.padEnd(26)} ${latencyLine(ms)}`)
+  }
   console.log(`  Same ticket at 2 gates at once: ${raceTickets} tickets`)
   console.log(`  No answer (HTTP error or network): ${failed.length}`)
   console.log(`  Over ${SCAN_TIMEOUT_MS / 1000} s (phone would show Not checked): ${slow.length}`)
