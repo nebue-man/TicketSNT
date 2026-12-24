@@ -15,14 +15,14 @@ describe('Flyer', () => {
   it.each([null, '', '   '])('shows the SNT mark when the event has no Flyer (%j)', url => {
     const { container } = render(<Flyer url={url} eventName="Closure" />)
     expect(screen.queryByRole('img')).toBeNull()
-    expect(container.textContent).toContain('S')
+    expect(container.querySelector('img.mark')).not.toBeNull()
   })
 
   it("falls back to the SNT mark when the Flyer can't be loaded", () => {
     const { container } = render(<Flyer url="https://snt.example/gone.jpg" eventName="Closure" />)
     fireEvent.error(screen.getByRole('img', { name: 'Closure flyer' }))
     expect(screen.queryByRole('img')).toBeNull()
-    expect(container.textContent).toContain('S')
+    expect(container.querySelector('img.mark')).not.toBeNull()
   })
 
   it('falls back to the SNT mark when the Flyer had already failed before the page came alive', () => {
@@ -34,7 +34,7 @@ describe('Flyer', () => {
     try {
       const { container } = render(<Flyer url="https://snt.example/gone.jpg" eventName="Closure" />)
       expect(screen.queryByRole('img')).toBeNull()
-      expect(container.textContent).toContain('S')
+      expect(container.querySelector('img.mark')).not.toBeNull()
     } finally {
       complete.mockRestore()
       width.mockRestore()

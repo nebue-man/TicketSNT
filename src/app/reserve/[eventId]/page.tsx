@@ -4,6 +4,7 @@ import { getEventWithTicketTypes } from '@/lib/data/events'
 import { ReservationForm } from '@/components/reservation/ReservationForm'
 import { requireAuth } from '@/lib/auth'
 import { Flyer } from '@/components/Flyer'
+import { LogoMark } from '@/components/Logo'
 
 interface Props {
   params: Promise<{ eventId: string }>
@@ -37,8 +38,8 @@ export default async function ReservePage({ params }: Props) {
       <header className="topbar px-6">
         <div className="max-w-[1024px] h-full mx-auto flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3">
-            <span className="mark" aria-hidden="true">S</span>
-            <span className="brand">SNT Counter</span>
+            <LogoMark alt="SNT" />
+            <span className="brand">Counter</span>
           </Link>
           <Link href="/" className="navlink">All events</Link>
         </div>
@@ -50,7 +51,7 @@ export default async function ReservePage({ params }: Props) {
           <div className="card overflow-hidden mb-6 aspect-[4/5] max-h-[320px] lg:max-h-none w-full">
             <Flyer url={event.cover_image_url} eventName={event.name} fallback={
               <div className="w-full h-full flex flex-col justify-end p-6 bg-surface">
-                <span className="mark mb-4" aria-hidden="true">S</span>
+                <LogoMark className="w-16 h-16 mb-4" />
                 <p className="h2">{event.name}</p>
                 <p className="meta">{event.venue}</p>
               </div>

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { requireAuth } from '@/lib/auth'
+import { LogoMark } from '@/components/Logo'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAuth('admin')
@@ -10,8 +11,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="max-w-[1024px] h-full mx-auto flex items-center justify-between gap-6">
           <div className="flex items-center gap-8">
             <Link href="/admin/events" className="flex items-center gap-3">
-              <span className="mark" aria-hidden="true">S</span>
-              <span className="brand">SNT Admin</span>
+              <LogoMark alt="SNT" />
+              <span className="brand">Admin</span>
             </Link>
             <nav className="flex items-center gap-6" aria-label="Admin">
               <Link href="/admin/events" className="navlink">Events</Link>

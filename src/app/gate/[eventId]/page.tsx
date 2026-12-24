@@ -5,6 +5,7 @@ import { getEvent } from '@/lib/data/events'
 import { GateScanner } from '@/components/gate/GateScanner'
 import { GateSignOut } from '@/components/gate/GateSignOut'
 import { requireAuth } from '@/lib/auth'
+import { LogoMark } from '@/components/Logo'
 
 interface Props {
   params: Promise<{ eventId: string }>
@@ -42,8 +43,8 @@ export default async function GatePage({ params, searchParams }: Props) {
       <header className="topbar px-6">
         <div className="max-w-[480px] h-full mx-auto flex items-center justify-between">
           <span className="flex items-center gap-3">
-            <span className="mark" aria-hidden="true">S</span>
-            <span className="brand">SNT Gate</span>
+            <LogoMark alt="SNT" />
+            <span className="brand">Gate</span>
           </span>
           <span className="text-[13px] font-medium text-muted tabular-nums">{dateStr} · {timeStr}</span>
         </div>

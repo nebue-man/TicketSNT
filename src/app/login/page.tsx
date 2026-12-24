@@ -2,6 +2,7 @@
 
 import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { LogoFull } from '@/components/Logo'
 
 const ROLE_LABELS = {
   staff: { pill: 'Staff', password: 'Staff password', submit: 'Sign in as staff' },
@@ -60,10 +61,7 @@ function LoginForm() {
   return (
     <main className="min-h-screen bg-bg flex items-center justify-center px-6 py-12">
       <div className="w-full max-w-[400px]">
-        <div className="flex items-center gap-3 mb-10">
-          <span className="mark" aria-hidden="true">S</span>
-          <span className="brand">SNT Entertainment</span>
-        </div>
+        <LogoFull className="h-36 w-auto mx-auto mb-10" />
 
         <div className="card p-6 sm:p-8">
           <h1 className="h1 mb-2">Sign in</h1>
