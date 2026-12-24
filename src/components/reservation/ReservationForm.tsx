@@ -5,6 +5,7 @@ import QRCode from 'react-qr-code'
 import type { Event, TicketType } from '@/types/database'
 import { TicketTypeRow } from './TicketTypeRow'
 import { readTicketLine, tableLines, type TicketLine, TABLE_NUMBER_MAX } from '@/lib/tables'
+import { LOGO_MARK_SRC } from '@/components/Logo'
 
 interface Props {
   event: Event
@@ -111,18 +112,19 @@ async function downloadTicketCard(params: {
   ctx.fillStyle = '#0f0f0f'
   ctx.fillRect(0, 0, W, H)
 
-  // Brand mark: lime square with an S
-  ctx.fillStyle = '#b9ff4b'
-  roundRect(ctx, 40, 40, 32, 32, 9)
-  ctx.fill()
-  ctx.fillStyle = '#0f0f0f'
-  ctx.font = `600 16px ${sans}`
-  ctx.textAlign = 'center'
-  ctx.fillText('S', 56, 62)
-  ctx.textAlign = 'left'
+  // Logo, then the company name. If the logo can't load, the ticket still downloads.
+  await new Promise<void>((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      ctx.drawImage(img, 40, 32, 48, 48)
+      resolve()
+    }
+    img.onerror = () => resolve()
+    img.src = LOGO_MARK_SRC
+  })
   ctx.fillStyle = '#ffffff'
   ctx.font = `500 15px ${sans}`
-  ctx.fillText('SNT Entertainment', 84, 61)
+  ctx.fillText('SNT Entertainment', 100, 61)
 
   // Event name
   ctx.fillStyle = '#ffffff'

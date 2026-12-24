@@ -3,6 +3,7 @@ import { requireAuth, getSessionRole } from '@/lib/auth'
 import { getUpcomingEvents } from '@/lib/data/events'
 import type { Event } from '@/types/database'
 import { Flyer } from '@/components/Flyer'
+import { LogoMark } from '@/components/Logo'
 
 function EventCard({ event }: { event: Event }) {
   const date = new Date(event.date_time)
@@ -44,8 +45,8 @@ export default async function HomePage() {
       <header className="topbar px-6">
         <div className="max-w-[640px] h-full mx-auto flex items-center justify-between">
           <span className="flex items-center gap-3">
-            <span className="mark" aria-hidden="true">S</span>
-            <span className="brand">SNT Counter</span>
+            <LogoMark alt="SNT" />
+            <span className="brand">Counter</span>
           </span>
           <div className="flex items-center gap-6">
             {role === 'admin' && <Link href="/admin" className="navlink">Admin</Link>}

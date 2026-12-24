@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import { LogoMark } from '@/components/Logo'
 
 // An event's Flyer (see GLOSSARY.md), filling its parent box. With no Flyer,
 // or one that can't be loaded (e.g. the linked image was moved), it shows
@@ -17,7 +18,7 @@ export function Flyer({ url, eventName, fallback }: {
   if (!src || failedSrc === src) {
     return fallback ?? (
       <div className="w-full h-full grid place-content-center bg-surface">
-        <span className="mark" aria-hidden="true">S</span>
+        <LogoMark />
       </div>
     )
   }
