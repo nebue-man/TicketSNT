@@ -40,11 +40,23 @@ describe('gate store', () => {
     expect(readGateState('ev1', DURING_DOORS, s)).toEqual(state)
   })
 
-  it('wipes the Gate list 12 h after Doors but keeps Offline scans, and goes back online', () => {
+  it('wipes the Gate list 12 h after Doors but stays offline while scans wait to upload', () => {
     const scans = [{ reservationId: 'RES-AAAAAA', scannedAt: '2026-12-01T13:45:00Z' }]
     writeGateState('ev1', { mode: 'offline', list, listDownloadedAt: 'x', scans }, s)
-    expect(readGateState('ev1', NEXT_DAY, s)).toEqual({ mode: 'online', list: null, listDownloadedAt: null, scans })
+    expect(readGateState('ev1', NEXT_DAY, s)).toEqual({ mode: 'offline', list: null, listDownloadedAt: null, scans })
     expect(s.getItem('snt-gate-offline:ev1')).not.toContain('Amal')
+  })
+
+  it('goes back online at the 12 h wipe when nothing waits to upload', () => {
+    writeGateState('ev1', { mode: 'offline', list, listDownloadedAt: 'x', scans: [] }, s)
+    expect(readGateState('ev1', NEXT_DAY, s)).toEqual(EMPTY_GATE_STATE)
+    expect(s.getItem('snt-gate-offline:ev1')).toBeNull()
+  })
+
+  it('shows scans an earlier version left hidden in online mode', () => {
+    const scans = [{ reservationId: 'RES-AAAAAA', scannedAt: '2026-12-01T13:45:00Z' }]
+    writeGateState('ev1', { ...EMPTY_GATE_STATE, scans }, s)
+    expect(readGateState('ev1', NEXT_DAY, s)).toEqual({ ...EMPTY_GATE_STATE, mode: 'offline', scans })
   })
 
   it('sign-out wipes every Gate list but keeps scans not yet uploaded', () => {

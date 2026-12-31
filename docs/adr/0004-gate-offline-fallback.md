@@ -29,6 +29,7 @@ Offline mode is **manual**: gate staff download the **Gate list** before Doors a
 - **Missing from the Gate list means Not admitted** ("send to the box office"). Every Reservation from the Sales window is in the list, and Door sales are already admitted.
 - **Uploading twice is harmless.** If the response is lost and the phone retries, a scan this phone already uploaded comes back `already_uploaded`.
 - **Voided after download:** an Offline scan of a Reservation that was voided after the list was downloaded is reported (`voided`) but doesn't count as an Admission.
-- **Offline scans survive the wipe.** Sign-out and the 12 h wipe remove the Gate list (buyer names) but keep Offline scans that haven't uploaded. They hold only IDs and times, and losing them would lose Admissions.
+- **Offline scans survive the wipe.** Sign-out and the 12 h wipe remove the Gate list (buyer names) but keep Offline scans that haven't uploaded. They hold only IDs and times, and losing them would lose Admissions. A phone with scans still waiting stays in offline mode, even without a Gate list, so staff see them and can upload them.
+- **Scanning goes on during an upload (2026-12-31).** Going online repeats the upload until the server has every Offline scan. The phone keeps them all until then, so it still recognises its own Admissions if a later upload fails.
 - **Organiser's report.** Double entries and voided Offline scans are listed on the admin event dashboard (`offline_scan_issues`).
 - **Contact details online only (2026-12-16).** An online Scan outcome shows the buyer's phone and email (migration `0015_scan_contact.sql`), read from the server per Scan. The Gate list still holds no email, phone or NIC, so an Offline scan shows the name only.

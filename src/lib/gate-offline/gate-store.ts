@@ -41,11 +41,14 @@ export function readGateState(eventId: string, now: Date = new Date(), s?: KeyVa
     return EMPTY_GATE_STATE
   }
   if (state.list && isGateListExpired(state.list, now)) {
-    state = { ...state, list: null, listDownloadedAt: null }
-    // Offline mode without a list can't decide anything; go back online.
-    if (state.mode === 'offline') state.mode = 'online'
+    // Offline mode without a list can't decide anything; go back online, unless
+    // scans still wait to upload.
+    state = { ...state, mode: state.scans.length > 0 ? 'offline' : 'online', list: null, listDownloadedAt: null }
     writeGateState(eventId, state, s)
   }
+  // Scans waiting to upload always mean offline mode: only there does the phone
+  // show them and offer to upload them.
+  if (state.scans.length > 0 && state.mode === 'online') state = { ...state, mode: 'offline' }
   return state
 }
 
