@@ -144,13 +144,20 @@ export function useGateOffline(eventId: string, pin: string) {
     setAction(null)
   }, [fetchList, saveList, commit])
 
-  /** Uploads Offline scans; stays offline until the upload succeeds. */
+  /**
+   * Uploads Offline scans; stays offline until the server has every one.
+   * Scanning goes on during an upload, so it repeats for scans made meanwhile.
+   * Uploaded scans stay on the phone until then: if a later upload fails, the
+   * Gate list doesn't show them yet and the phone must still know them.
+   * Uploading one again is harmless (ADR-0004).
+   */
   const goOnline = useCallback(async (): Promise<UploadSummary | null> => {
     setAction('go_online'); setMessage(null)
-    const current = stateRef.current
-    let summary: UploadSummary = { recorded: 0, doubleEntries: 0, voided: 0, rejected: 0 }
+    const summary: UploadSummary = { recorded: 0, doubleEntries: 0, voided: 0, rejected: 0 }
+    const sent = new Set<string>()
+    const unsent = () => stateRef.current.scans.filter(s => !sent.has(s.reservationId))
 
-    if (current.scans.length > 0) {
+    for (let scans = unsent(); scans.length > 0; scans = unsent()) {
       if (!phone) {
         setMessage({ tone: 'warn', text: 'Name this phone first.' })
         setAction(null)
@@ -159,7 +166,7 @@ export function useGateOffline(eventId: string, pin: string) {
       let res
       try {
         res = await postJson('/api/gate/offline-scans',
-          { eventId, gatePin: pin, gatePhone: gatePhoneLabel(phone), scans: current.scans }, UPLOAD_MS)
+          { eventId, gatePin: pin, gatePhone: gatePhoneLabel(phone), scans }, UPLOAD_MS)
       } catch {
         res = null
       }
@@ -168,19 +175,18 @@ export function useGateOffline(eventId: string, pin: string) {
       const uploaded = (res?.data as { results?: { result: string }[] } | null)?.results
       const failure = gateFetchFailure(res) ?? (Array.isArray(uploaded) ? null : 'server_error')
       if (failure || !Array.isArray(uploaded)) {
-        setMessage({ tone: 'warn', text: uploadFailureMessage(failure ?? 'server_error', res?.status ?? null, current.scans.length) })
+        setMessage({ tone: 'warn', text: uploadFailureMessage(failure ?? 'server_error', res?.status ?? null, stateRef.current.scans.length) })
         setAction(null)
         return null
       }
-      const results = uploaded
-      summary = {
-        recorded: results.filter(r => r.result === 'recorded' || r.result === 'already_uploaded').length,
-        doubleEntries: results.filter(r => r.result === 'double_entry').length,
-        voided: results.filter(r => r.result === 'voided').length,
-        rejected: results.filter(r => r.result === 'rejected').length,
-      }
+      summary.recorded += uploaded.filter(r => r.result === 'recorded' || r.result === 'already_uploaded').length
+      summary.doubleEntries += uploaded.filter(r => r.result === 'double_entry').length
+      summary.voided += uploaded.filter(r => r.result === 'voided').length
+      summary.rejected += uploaded.filter(r => r.result === 'rejected').length
+      for (const s of scans) sent.add(s.reservationId)
     }
 
+    // Nothing awaited since the last check, so no scan can slip in between.
     commit({ ...stateRef.current, mode: 'online', scans: [] })
     const fresh = await fetchList(QUICK_UPDATE_MS)
     if ('list' in fresh) saveList(fresh.list)
@@ -188,7 +194,7 @@ export function useGateOffline(eventId: string, pin: string) {
     const problems = summary.doubleEntries + summary.voided + summary.rejected
     setMessage({
       tone: problems ? 'warn' : 'ok',
-      text: current.scans.length === 0 ? 'Back online.'
+      text: sent.size === 0 ? 'Back online.'
         : `Back online. Uploaded ${summary.recorded} admission${summary.recorded === 1 ? '' : 's'}`
           + (problems ? ` · ${problems} reported to the organiser (${summary.doubleEntries} double entr${summary.doubleEntries === 1 ? 'y' : 'ies'})` : '')
           + '.',
