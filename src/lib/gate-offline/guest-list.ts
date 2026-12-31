@@ -3,7 +3,7 @@
 // storage, no network.
 
 import type { GateList, GateListItem, OfflineScan } from './gate-list'
-import { guestsIn } from '@/lib/tables'
+import { guestsIn, tableNames } from '@/lib/tables'
 
 export interface GuestRow {
   reservationId: string
@@ -26,9 +26,8 @@ export interface GuestList {
 
 /** "2× VIP (Tables A1, A4)": a Tier's tickets with its Tables (ADR-0007). */
 function summarise(i: GateListItem): string {
-  const tables = i.tables ?? []
-  const named = tables.length ? ` (${tables.length > 1 ? 'Tables' : 'Table'} ${tables.join(', ')})` : ''
-  return `${i.quantity}× ${i.ticket_type_name}${named}`
+  const names = tableNames(i)
+  return `${i.quantity}× ${i.ticket_type_name}${names ? ` (${names})` : ''}`
 }
 
 const byName = (a: GuestRow, b: GuestRow) => a.buyerName.localeCompare(b.buyerName, undefined, { sensitivity: 'base' })

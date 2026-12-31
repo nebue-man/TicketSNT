@@ -83,4 +83,13 @@ describe("guestList: a Reservation's Tables", () => {
     // Counted as guests, like the Door count: 2 standing + 2 Tables of 8.
     expect(row.guests).toBe(18)
   })
+
+  it('says "Tables" when several were typed as one number, like the ticket card', () => {
+    const list: GateList = { ...LIST, reservations: {
+      'RES-FFFFFF': { buyerName: 'Fathima', void: false, admittedAt: null, items: [
+        { ticket_type_name: 'VIP', quantity: 2, tables: ['A1, A2'], guests_per_table: 8 },
+      ] },
+    } }
+    expect(guestList(list, [], '').notYetAdmitted[0].ticketSummary).toBe('2× VIP (Tables A1, A2)')
+  })
 })

@@ -3,6 +3,7 @@
 import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { LogoFull } from '@/components/Logo'
+import { destinationAfterLogin } from './destination'
 
 const ROLE_LABELS = {
   staff: { pill: 'Staff', password: 'Staff password', submit: 'Sign in as staff' },
@@ -21,34 +22,39 @@ function LoginForm() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [needsGateLink, setNeedsGateLink] = useState(false)
   const needsAdmin = roleParam === 'admin'
 
   function switchRole(next: 'staff' | 'admin' | 'gate') {
     setRole(next)
     setPassword('')
     setError('')
+    setNeedsGateLink(false)
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError('')
+    setNeedsGateLink(false)
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password, role }),
       })
-      let json: { ok?: boolean; error?: string; redirectTo?: string; role?: string } = {}
+      let json: { ok?: boolean; error?: string; role?: string } = {}
       try { json = await res.json() } catch { /* non-JSON response */ }
       if (!res.ok) {
         setError(json.error ?? 'Incorrect password')
         return
       }
-      // Admin always lands on the dashboard; staff recovers the page they came from.
-      const destination = json.role === 'admin'
-        ? '/admin/events'
-        : (from ?? json.redirectTo ?? '/')
+      const destination = destinationAfterLogin(json.role, from)
+      if (!destination) {
+        setPassword('')
+        setNeedsGateLink(true)
+        return
+      }
       router.push(destination)
       router.refresh()
     } catch {
@@ -68,6 +74,12 @@ function LoginForm() {
           <p className="meta mb-6">Choose your role, then enter its password.</p>
           {needsAdmin && (
             <p className="notice mb-6">Admin access required. Sign in as Admin.</p>
+          )}
+
+          {needsGateLink && (
+            <p className="notice mb-6" role="status">
+              You&apos;re signed in. Now open the gate link for your event on this phone. The organiser can send it to you.
+            </p>
           )}
 
           <div className="seg mb-6" role="group" aria-label="Role">

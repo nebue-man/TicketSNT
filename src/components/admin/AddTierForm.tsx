@@ -26,20 +26,26 @@ export function AddTierForm({ eventId, existingSortOrder }: Props) {
     setSubmitting(true)
     setError('')
 
-    const res = await fetch(`/api/admin/events/${eventId}/tiers`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, price, capacity, sort_order: existingSortOrder, ...(t.body.guestsPerTable ? t.body : {}) }),
-    })
-    const json = await res.json() as { error?: string }
-    if (!res.ok) { setError(json.error ?? 'Failed'); setSubmitting(false); return }
+    try {
+      const res = await fetch(`/api/admin/events/${eventId}/tiers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, price, capacity, sort_order: existingSortOrder, ...(t.body.guestsPerTable ? t.body : {}) }),
+      })
+      const json = await res.json() as { error?: string }
+      if (!res.ok) { setError(json.error ?? 'Failed'); return }
 
-    setName('')
-    setPrice(0)
-    setCapacity(100)
-    setTables(NO_TABLES)
-    setSubmitting(false)
-    router.refresh()
+      setName('')
+      setPrice(0)
+      setCapacity(100)
+      setTables(NO_TABLES)
+      router.refresh()
+    } catch {
+      // The tier may have been saved with only the reply lost; adding it again would double it.
+      setError('Something went wrong. Reload the page to check whether the tier was added before trying again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (

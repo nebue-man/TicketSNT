@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { ReservationForm } from './ReservationForm'
 import type { Event, TicketType } from '@/types/database'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers() })
 
 const EVENT: Event = {
   id: 'ev1', name: 'Closure', date_time: '2026-12-26T13:30:00Z', venue: 'Nuwara Eliya', description: '',
@@ -43,5 +43,55 @@ describe('ReservationForm table number', () => {
     expect(field.maxLength).toBe(40)
     fireEvent.change(field, { target: { value: 'VIP-3 #A' } })
     expect(field.value).toBe('VIP-3 #A')
+  })
+})
+
+function book(reply: Response) {
+  vi.stubGlobal('fetch', async () => reply)
+  render(<ReservationForm event={EVENT} ticketTypes={[GENERAL]} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Add General' }))
+  for (const [label, value] of [['Full name', 'Amal'], ['Email', 'a@example.com'], ['Phone', '077'], ['NIC or passport number', '1']]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  }
+  fireEvent.click(screen.getByRole('checkbox'))
+  fireEvent.click(screen.getByRole('button', { name: /^Confirm/ }))
+}
+
+describe('ReservationForm problems', () => {
+  it('explains a ticket tier that was removed while booking', async () => {
+    book(Response.json({ error: 'ticket_type_not_found' }, { status: 400 }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/no longer on sale/)
+  })
+
+  it("doesn't download a ticket card without its QR", async () => {
+    // A canvas that accepts any drawing, and images that never load.
+    const ctx = new Proxy({}, { get: () => () => undefined, set: () => true })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never)
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(() => {})
+    vi.stubGlobal('Image', class { onerror?: () => void; set src(_: string) { queueMicrotask(() => this.onerror?.()) } })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    book(Response.json({ reservationId: 'RES-AAAAAA', items: [] }, { status: 201 }))
+    fireEvent.click(await screen.findByRole('button', { name: /Download ticket card/ }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/couldn't make the ticket card/i)
+    expect(toBlob).not.toHaveBeenCalled()
+  })
+
+  it('reads and sends the paper time as Sri Lanka time, whatever the device is set to', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T14:00:00Z') })
+    render(<ReservationForm event={EVENT} ticketTypes={[GENERAL]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'From paper' }))
+    expect((screen.getByLabelText('Time on the paper') as HTMLInputElement).value).toBe('2026-12-26T19:30')
+
+    const sent = vi.fn<typeof fetch>(async () => Response.json({ error: 'x' }, { status: 400 }))
+    vi.stubGlobal('fetch', sent)
+    fireEvent.click(screen.getByRole('button', { name: 'Add General' }))
+    for (const [label, value] of [['Full name', 'Amal'], ['Email', 'a@example.com'], ['Phone', '077'], ['NIC or passport number', '1']]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    }
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: /^Enter paper sale/ }))
+    await screen.findByRole('alert')
+    expect(JSON.parse(sent.mock.calls[0][1]?.body as string).door_sale.admitted_at).toBe('2026-12-26T14:00:00.000Z')
   })
 })
