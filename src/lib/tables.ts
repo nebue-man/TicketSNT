@@ -27,15 +27,22 @@ export function readTableNumber(raw: unknown): { ok: true; value: string | null 
   return { ok: true, value }
 }
 
+/** A Tier's Tables by name: "Table A1", or "Tables A1, A2"; null if it has none. Several may be typed as one number. */
+export function tableNames(item: TicketLine): string | null {
+  const tables = item.tables ?? []
+  if (tables.length === 0) return null
+  return `${tables.length > 1 || item.quantity > 1 ? 'Tables' : 'Table'} ${tables.join(', ')}`
+}
+
 /** A Reservation's Tables as staff and buyers see them: one line per table Tier. */
 export function tableLines(items: readonly TicketLine[]): string[] {
   const lines: string[] = []
   for (const item of items) {
-    const tables = item.tables ?? []
-    if (tables.length === 0) continue
-    const many = tables.length > 1 || item.quantity > 1
+    const names = tableNames(item)
+    if (!names) continue
+    const many = names.startsWith('Tables ')
     const guests = item.guests_per_table ? ` · up to ${item.guests_per_table} guests${many ? ' each' : ''}` : ''
-    lines.push(`${many ? 'Tables' : 'Table'} ${tables.join(', ')}${guests}`)
+    lines.push(`${names}${guests}`)
   }
   return lines
 }

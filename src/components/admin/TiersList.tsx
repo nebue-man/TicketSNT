@@ -58,37 +58,48 @@ function TierRow({ tier, eventId, onRefresh }: {
     if (!t.ok) { setErr(t.error); return }
     setSaving(true)
     setErr('')
-    // The table setting first, only if it changed.
-    const guestsNow = tableValues.withTables ? tableValues.guestsPerTable : null
-    if (guestsNow !== tier.guests_per_table) {
-      const tRes = await fetch(`/api/admin/events/${eventId}/tiers/${tier.id}/tables`, {
-        method: 'PUT',
+    try {
+      // The table setting first, only if it changed.
+      const guestsNow = tableValues.withTables ? tableValues.guestsPerTable : null
+      if (guestsNow !== tier.guests_per_table) {
+        const tRes = await fetch(`/api/admin/events/${eventId}/tiers/${tier.id}/tables`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(t.body),
+        })
+        const tJson = await tRes.json() as { error?: string }
+        if (!tRes.ok) { setErr(tJson.error ?? 'Failed'); return }
+      }
+      const res = await fetch(`/api/admin/events/${eventId}/tiers/${tier.id}`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(t.body),
+        body: JSON.stringify({ name, price, capacity }),
       })
-      const tJson = await tRes.json() as { error?: string }
-      if (!tRes.ok) { setErr(tJson.error ?? 'Failed'); setSaving(false); return }
+      const json = await res.json() as { error?: string }
+      if (!res.ok) { setErr(json.error ?? 'Failed'); onRefresh(); return }
+      setEditing(false)
+      onRefresh()
+    } catch {
+      setErr('Something went wrong. Please try again.')
+    } finally {
+      setSaving(false)
     }
-    const res = await fetch(`/api/admin/events/${eventId}/tiers/${tier.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, price, capacity }),
-    })
-    const json = await res.json() as { error?: string }
-    if (!res.ok) { setErr(json.error ?? 'Failed'); setSaving(false); onRefresh(); return }
-    setEditing(false)
-    setSaving(false)
-    onRefresh()
   }
 
   async function handleDelete() {
     if (!confirm(`Delete tier "${tier.name}"?`)) return
     setDeleting(true)
-    const res = await fetch(`/api/admin/events/${eventId}/tiers/${tier.id}`, { method: 'DELETE' })
-    const json = await res.json() as { error?: string }
-    if (!res.ok) { setErr(json.error ?? 'Failed'); setDeleting(false); return }
-    setDeleting(false)
-    onRefresh()
+    setErr('')
+    try {
+      const res = await fetch(`/api/admin/events/${eventId}/tiers/${tier.id}`, { method: 'DELETE' })
+      const json = await res.json() as { error?: string }
+      if (!res.ok) { setErr(json.error ?? 'Failed'); return }
+      onRefresh()
+    } catch {
+      setErr('Something went wrong. Please try again.')
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const pct = tier.capacity > 0 ? Math.min(100, Math.round((tier.sold / tier.capacity) * 100)) : 0

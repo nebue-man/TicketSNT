@@ -6,6 +6,7 @@ import type { Event, TicketType } from '@/types/database'
 import { TicketTypeRow } from './TicketTypeRow'
 import { readTicketLine, tableLines, type TicketLine, TABLE_NUMBER_MAX } from '@/lib/tables'
 import { LOGO_MARK_SRC } from '@/components/Logo'
+import { eventTimeFromInput, eventTimeToInput } from '@/lib/utils/event-time'
 
 interface Props {
   event: Event
@@ -22,13 +23,6 @@ const SALE_TYPES: { value: SaleType; label: string; hint: string }[] = [
   { value: 'door_now', label: 'Door sale', hint: 'Sold at the box office now — buyer is admitted immediately, no gate scan needed.' },
   { value: 'door_paper', label: 'From paper', hint: 'Door sale written on paper during an outage — buyer is already inside. Enter the time on the paper.' },
 ]
-
-/** Current local time as a datetime-local input value (YYYY-MM-DDTHH:MM). */
-function nowForInput(): string {
-  const d = new Date()
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
-  return d.toISOString().slice(0, 16)
-}
 
 interface FieldErrors {
   paper_time?: string
@@ -86,6 +80,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath()
 }
 
+/** Throws if the card can't be made: a card without its QR can't be scanned at the gate. */
 async function downloadTicketCard(params: {
   reservationId: string
   eventName: string
@@ -102,7 +97,7 @@ async function downloadTicketCard(params: {
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')
-  if (!ctx) return
+  if (!ctx) throw new Error('No canvas')
 
   // The page's own faces (next/font gives them generated family names)
   const sans = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif'
@@ -147,19 +142,18 @@ async function downloadTicketCard(params: {
 
   // Draw QR SVG onto canvas
   const svgEl = document.getElementById('ticket-qr-svg') as SVGElement | null
-  if (svgEl) {
-    const svgData = new XMLSerializer().serializeToString(svgEl)
-    const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData)
-    await new Promise<void>((resolve) => {
-      const img = new Image()
-      img.onload = () => {
-        ctx.drawImage(img, qrCardX + qrPad, qrCardY + qrPad, qrCardSize - qrPad * 2, qrCardSize - qrPad * 2)
-        resolve()
-      }
-      img.onerror = () => resolve()
-      img.src = svgDataUrl
-    })
-  }
+  if (!svgEl) throw new Error('No QR on the page')
+  const svgData = new XMLSerializer().serializeToString(svgEl)
+  const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData)
+  await new Promise<void>((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => {
+      ctx.drawImage(img, qrCardX + qrPad, qrCardY + qrPad, qrCardSize - qrPad * 2, qrCardSize - qrPad * 2)
+      resolve()
+    }
+    img.onerror = () => reject(new Error('The QR could not be drawn'))
+    img.src = svgDataUrl
+  })
 
   // Reservation ID
   ctx.fillStyle = '#ffffff'
@@ -194,17 +188,16 @@ async function downloadTicketCard(params: {
   ctx.textAlign = 'left'
 
   // Download
-  canvas.toBlob((blob) => {
-    if (!blob) return
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${reservationId}.png`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-  }, 'image/png')
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw new Error('The card could not be saved as an image')
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${reservationId}.png`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
 }
 
 export function ReservationForm({ event, ticketTypes }: Props) {
@@ -220,6 +213,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
   const [reservationId, setReservationId] = useState('')
   const [submittedItems, setSubmittedItems] = useState<SubmittedItem[]>([])
   const [tables, setTables] = useState<string[]>([])
+  const [cardError, setCardError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [saleType, setSaleType] = useState<SaleType>('reservation')
   const [paperTime, setPaperTime] = useState('')
@@ -232,7 +226,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
 
   function chooseSaleType(next: SaleType) {
     setSaleType(next)
-    if (next === 'door_paper' && !paperTime) setPaperTime(nowForInput())
+    if (next === 'door_paper' && !paperTime) setPaperTime(eventTimeToInput(new Date().toISOString()))
     setFieldErrors(p => ({ ...p, paper_time: undefined }))
   }
 
@@ -249,7 +243,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
     if (!buyerNic.trim()) errors.buyer_nic = 'NIC / Passport No. is required'
     if (totalTickets === 0) errors.items = 'Select at least one ticket'
     if (!consent) errors.consent = 'You must accept to continue'
-    if (saleType === 'door_paper' && (!paperTime || Number.isNaN(new Date(paperTime).getTime()))) {
+    if (saleType === 'door_paper' && !eventTimeFromInput(paperTime)) {
       errors.paper_time = 'Enter the time written on the paper'
     }
     setFieldErrors(errors)
@@ -276,7 +270,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
           items, consent,
           table_number: hasTableTier && tableNumber.trim() ? tableNumber : undefined,
           door_sale: saleType === 'door_now' ? { mode: 'now' }
-            : saleType === 'door_paper' ? { mode: 'paper', admitted_at: new Date(paperTime).toISOString() }
+            : saleType === 'door_paper' ? { mode: 'paper', admitted_at: eventTimeFromInput(paperTime) }
             : undefined,
         }),
       })
@@ -287,7 +281,9 @@ export function ReservationForm({ event, ticketTypes }: Props) {
         setServerError(
           json.error === 'capacity_exceeded'
             ? 'Some tickets sold out while booking. Please adjust your selection.'
-            : json.error ?? 'Something went wrong.'
+            : json.error === 'ticket_type_not_found'
+              ? 'One of these tickets is no longer on sale. Reload the page and choose again.'
+              : json.error ?? 'Something went wrong.'
         )
         return
       }
@@ -313,6 +309,18 @@ export function ReservationForm({ event, ticketTypes }: Props) {
     }
   }
 
+  async function handleDownload(dateStr: string) {
+    setCardError('')
+    try {
+      await downloadTicketCard({
+        reservationId, eventName: event.name, venue: event.venue, dateStr, items: submittedItems, tables,
+      })
+    } catch (err) {
+      console.error('Ticket download failed', err)
+      setCardError("Couldn't make the ticket card. Try again, or take a screenshot of the QR above. The booking is saved.")
+    }
+  }
+
   function resetForm() {
     setQuantities({})
     setBuyerName('')
@@ -326,6 +334,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
     setReservationId('')
     setSubmittedItems([])
     setTables([])
+    setCardError('')
     setFieldErrors({})
     // saleType and the last paper time are kept: the box office usually enters
     // several Door sales in a row, and paper slips come in time order.
@@ -377,14 +386,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
 
         <div className="flex flex-col sm:flex-row gap-3">
           <button
-            onClick={() => downloadTicketCard({
-              reservationId,
-              eventName: event.name,
-              venue: event.venue,
-              dateStr,
-              items: submittedItems,
-              tables,
-            }).catch(err => console.error('Ticket download failed', err))}
+            onClick={() => void handleDownload(dateStr)}
             className="btn btn-primary"
           >
             <svg width="16" height="16" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -396,6 +398,7 @@ export function ReservationForm({ event, ticketTypes }: Props) {
             {submittedSaleType === 'door_paper' ? 'Enter next paper sale' : 'Book next customer'}
           </button>
         </div>
+        {cardError && <p className="notice mt-4" role="alert">{cardError}</p>}
       </section>
     )
   }

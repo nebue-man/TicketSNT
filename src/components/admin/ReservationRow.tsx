@@ -23,6 +23,8 @@ export function ReservationRow({ reservation: r }: Props) {
       const json = await res.json() as { error?: string }
       if (!res.ok) { setErr(json.error ?? 'Failed to void'); return }
       router.refresh()
+    } catch {
+      setErr('Something went wrong. Reload the page to check, then try again.')
     } finally {
       setVoiding(false)
     }
